@@ -1,30 +1,46 @@
-=== Feed Client – validation des publications ===
+=== Espace client M.AD ===
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 2.0.0
 License: GPLv2 or later
 
-Espace client pour faire valider un feed Instagram prévisionnel : grille par mois, validation en un clic, remarques, glisser-déposer.
+Espace client aux couleurs de M.AD : questionnaire de démarrage, stratégie, calendrier, feed Instagram à valider et statistiques.
 
 == Description ==
 
-* Une grille par client (« feed »), façon profil Instagram, avec onglets par mois.
-* Le client valide en un clic ou demande des modifications avec une remarque.
-* Glisser-déposer : déposer un visuel sur une case, réordonner les cases (option par feed pour le client).
-* Les pages ouvertes se mettent à jour toutes seules (toutes les 10 secondes, et quand on revient sur l’onglet).
-* Rapide : page plein écran sans le thème, polices hébergées avec l’extension, visuels réduits avant l’envoi, miniatures de 640 px.
+* Un espace par client, qui ne voit que le sien. Deux types d'espace : « Maison d'édition » (Feed à valider, Calendrier) ou « Client local » (Questionnaire, Stratégie, Calendrier, Feed à valider, Statistiques). Les onglets s'ajustent client par client.
+* Feed à valider : grille façon profil Instagram, validation en un clic, remarques, glisser-déposer. La fiche se ferme quand on clique sur « Enregistrer ».
+* Import Excel ou CSV des posts (modèle fourni), sans doublons à la réimportation.
+* Calendrier mensuel des posts. Sur téléphone, il s'affiche en liste.
+* Questionnaire de démarrage à remplir en plusieurs fois, avec enregistrement automatique.
+* Stratégie en PDF, lisible dans la page et téléchargeable. Les versions précédentes sont conservées.
+* Statistiques mensuelles : chiffres clés, évolution, courbe, tableau et commentaire du mois.
+* E-mail récapitulatif à l'agence après chaque passage d'un client.
+* Rapide : page plein écran sans le thème, données incluses dans la page, polices hébergées avec l'extension, visuels réduits avant l'envoi.
 
 == Installation ==
 
-1. Extensions → Ajouter une extension → Téléverser une extension → choisir feed-client.zip → Installer → Activer.
+1. Extensions → Ajouter une extension → Téléverser une extension → choisir feed-client.zip → Installer → Activer. Pour une mise à jour, choisir « Remplacer la version actuelle ».
 2. Une page « Espace client » (adresse /espace-client/) est créée automatiquement.
-3. Menu « Espace client » → créer un feed.
+3. Menu « Espace client » : créer un espace et choisir son type.
 4. Comptes → Ajouter : créer le compte du client avec le rôle « Client (espace client) ».
-5. Dans les réglages du feed, cocher le client dans « Accès client », puis enregistrer.
+5. Dans les réglages de l'espace, cocher le client dans « Accès client », puis enregistrer.
 
 == Bon à savoir ==
 
-* Les visuels sont rangés dans la médiathèque sous un nom aléatoire.
-* Supprimer l’extension ne supprime pas les données (tables wp_fc_*), pour éviter toute perte accidentelle.
-* Les polices Fraunces et Instrument Sans sont sous licence SIL Open Font License (voir assets/fonts).
+* Les visuels et les PDF sont rangés dans la médiathèque sous un nom aléatoire.
+* Supprimer l'extension ne supprime pas les données (tables wp_fc_*), pour éviter toute perte accidentelle.
+* Si les e-mails n'arrivent pas, installer une extension SMTP (par exemple WP Mail SMTP).
+* Les polices Archivo, Libre Caslon Text et Beth Ellen sont sous licence SIL Open Font License (voir assets/fonts).
+
+== Changelog ==
+
+= 2.0.0 =
+* Espaces clients par type, avec onglets : questionnaire, stratégie, calendrier, feed, statistiques.
+* Import Excel ou CSV, « Ajouter un post », fiche fermée à l'enregistrement.
+* Notifications par e-mail.
+* Design M.AD sombre.
+
+= 1.0.0 =
+* Première version : feed à valider.

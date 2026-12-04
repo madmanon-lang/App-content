@@ -1,54 +1,99 @@
 # App-content
 
-## Feed Client : espace client WordPress pour valider les publications
+## Espace client M.AD : extension WordPress
 
-Extension WordPress qui reprend la grille de l'artefact « Feed Hachette Heroes » et en fait un espace client sur ton site :
+Extension WordPress qui ajoute à ton site un espace client aux couleurs de M.AD, en version sombre. Chaque client a son espace et ne voit que le sien.
 
-- **Une grille par client**, façon profil Instagram, avec des onglets par mois et la liste « À valider ».
-- **Validation en un clic.** Le bouton « ✎ Modifications » ouvre une remarque. Le bouton « Publication suivante à valider → » enchaîne les validations.
-- **Glisser-déposer** : déposer un visuel ou une vidéo sur une case, et faire glisser une case pour changer l'ordre. C'est possible pour toi, et pour le client si tu coches l'option dans les réglages du feed.
-- **Mise à jour automatique** : ce que fait le client apparaît chez toi en moins de 10 secondes, sans recharger la page.
-- **Plusieurs clients** : chaque client ne voit que son ou ses feeds.
+| Type d'espace | Onglets |
+|---|---|
+| **Maison d'édition** | Feed à valider, Calendrier |
+| **Client local** | Questionnaire, Stratégie, Calendrier, Feed à valider, Statistiques |
+
+Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages de son espace.
+
+### Les onglets
+
+- **Feed à valider** : la grille de l'artefact, façon profil Instagram, avec un mois par onglet et la liste « À valider ». Le client valide en un clic, ou demande une modification avec une remarque. « Enregistrer » ferme la fiche. « Publication suivante à valider → » enchaîne les validations.
+- **Calendrier** : les posts prévus, mois par mois, avec leur statut (à valider, validé, à modifier). Ajouter un post sur un jour (bouton +) et glisser un post sur un autre jour pour changer sa date, c’est réservé à ton compte. Sur téléphone, le calendrier devient une liste.
+- **Questionnaire de démarrage** : le client répond à son rythme, ses réponses s'enregistrent toutes seules. Il clique ensuite sur « Envoyer le questionnaire ». Tu vois ses réponses dans son espace, même avant l'envoi. Les questions se modifient dans **Espace client → Réglages**.
+- **Stratégie** : tu déposes un PDF, le client le lit dans la page ou le télécharge. Les versions précédentes restent accessibles.
+- **Statistiques** : tu saisis les chiffres du mois. Le client voit les chiffres clés, leur évolution par rapport au mois précédent, une courbe par indicateur et ton commentaire du mois.
+
+### Nouveautés de la version 2
+
+- **Import Excel** : bouton **Importer un Excel** dans l'onglet Feed (voir plus bas).
+- **« Ajouter une case » devient « Ajouter un post »**. Le titre du nouveau post est sélectionné : tu peux le taper directement.
+- **La fiche se ferme quand on clique sur « Enregistrer »**. Le bouton « ✓ Validé » enregistre en un clic et laisse la fiche ouverte, pour passer au post suivant.
+- **Notifications par e-mail** quand un client valide, demande une modification, laisse une remarque, dépose un visuel ou envoie son questionnaire.
+- **Design M.AD sombre** : rouge, rose, vert et beige de ta charte, titres en Archivo, textes en Libre Caslon, mots manuscrits en Beth Ellen. Le logo rose de ton thème est repris automatiquement.
+- **Textes côté client au vouvoiement.**
+
+### Importer les posts depuis Excel
+
+1. Télécharge le modèle avec le lien **Télécharger le modèle**, dans l'onglet Feed. Le fichier [`feed-client/assets/modele-import-posts.xlsx`](feed-client/assets/modele-import-posts.xlsx) est aussi dans le dépôt.
+2. Remplis une ligne par post. Seules la **date** et le **titre** sont obligatoires. Les colonnes **Format** (Carrousel, Reel ou Post simple), **Lien (Drive)** et **Géré par le client** (oui/non) sont facultatives.
+3. Dans l'onglet Feed, clique sur **Importer un Excel**. Un aperçu affiche les posts trouvés, puis tu confirmes l'import.
+
+Ton propre fichier fonctionne aussi. L'outil reconnaît les colonnes « Date », « Titre », « Sujet », « Post », « Format », « Type », « Lien », « Drive »… même si les en-têtes ne sont pas sur la première ligne. Les dates peuvent être de vraies dates Excel, ou du texte comme `12/01/2027` ou `15 janvier`. Les fichiers CSV exportés d'Excel (séparés par des points-virgules) fonctionnent aussi.
+
+Tu peux réimporter le même fichier après l'avoir complété : un post qui a la même date et le même titre qu'un post existant n'est pas recréé.
+
+### Le format conseillé pour la stratégie : le PDF
+
+- Tu gardes ta mise en page Canva ou Google Docs telle quelle (Canva : Partager → Télécharger → PDF standard).
+- Le client la lit directement dans son espace, ou l'ouvre et la télécharge en un clic, sur ordinateur comme sur téléphone.
+- C'est un fichier figé : ce que le client lit est exactement la version que tu as validée. Chaque nouvelle version déposée garde les précédentes.
+- Si le PDF est trop lourd pour l'hébergement, exporte-le en qualité « écran ». La taille maximale acceptée par l'hébergement est indiquée dans la zone de dépôt.
+
+### Les statistiques
+
+Tu saisis les chiffres une fois par mois : abonnés, comptes touchés, vues, interactions, visites du profil, clics sur le lien, publications. Laisse vide un indicateur que tu ne suis pas. Pour le client, chaque chiffre est comparé au mois précédent, avec une courbe et un tableau. Les chiffres se trouvent dans Instagram (Tableau de bord professionnel → Statistiques) ou dans Meta Business Suite.
+
+Plus tard, ces chiffres pourront être remplis automatiquement depuis Metricool. La saisie manuelle n'a besoin d'aucun accès aux comptes de tes clients.
+
+### Les notifications par e-mail
+
+- Un seul e-mail récapitulatif par passage du client, envoyé 5 minutes après sa dernière action, et jamais plus de 30 minutes après la première. Il ne contient pas un e-mail par clic.
+- Il contient les posts validés, les modifications demandées avec leur remarque, les visuels déposés et le questionnaire envoyé, avec un bouton vers l'espace du client.
+- L'adresse de réception et l'activation se règlent dans **Espace client → Réglages**. Tes propres actions ne déclenchent pas d'e-mail.
+- Les e-mails partent via WordPress. Si tu ne les reçois pas ou s'ils arrivent dans les spams, installe une extension SMTP, par exemple « WP Mail SMTP », reliée à ton adresse e-mail OVH.
+- L'envoi passe par les tâches planifiées de WordPress, qui tournent quand quelqu'un visite le site. Tant que le client est sur son espace, c'est automatique. Si les tâches planifiées sont désactivées sur l'hébergement, l'e-mail part à la visite suivante.
 
 ### Pourquoi c'est rapide
 
-- Par défaut, la page « Espace client » s'affiche en plein écran, sans le thème ni les scripts des autres extensions. Elle pèse environ 25 Ko, plus les visuels.
-- Toutes les données du feed sont incluses dans la page : la grille s'affiche sans attendre une requête supplémentaire.
+- La page « Espace client » s'affiche en plein écran, sans le thème ni les scripts des autres extensions. Elle pèse environ 11 Ko compressée, plus le script (26 Ko compressé, gardé en cache par le navigateur) et les visuels.
+- Toutes les données de l'espace sont incluses dans la page : rien à attendre au premier affichage. Chaque onglet n'est dessiné qu'au moment où on l'ouvre.
 - Les visuels sont réduits dans le navigateur avant l'envoi (1440 px). La grille utilise des miniatures de 640 px qui ne se chargent qu'au défilement.
 - Les polices sont fournies avec l'extension : rien n'est chargé depuis Google.
-- Les modifications s'affichent tout de suite et s'enregistrent en arrière-plan.
+- Les modifications s'affichent tout de suite et s'enregistrent en arrière-plan. Ce que fait l'autre personne apparaît en moins de 10 secondes.
 
-### Installation
+### Installation, ou mise à jour depuis la version 1
 
 1. Télécharge [`dist/feed-client.zip`](dist/feed-client.zip).
-2. Dans WordPress, va dans **Extensions → Ajouter une extension → Téléverser une extension**, choisis le zip, puis clique sur **Installer** et **Activer**.
-3. Une page **Espace client** (`/espace-client/`) est créée automatiquement.
-4. Va dans le menu **Espace client** et crée un feed, par exemple « Feed Hachette Heroes », avec le libellé « Géré côté Heroes ».
-5. Va dans **Comptes → Ajouter** et crée le compte de ta cliente avec le rôle **Client (espace client)**. Elle recevra un e-mail pour choisir son mot de passe.
-6. Dans les réglages du feed, coche son nom dans **Accès client**, puis enregistre.
-7. Envoie-lui l'adresse `https://ton-site.fr/espace-client/`.
-
-### Reprendre les données de l'artefact Claude
-
-1. Dans l'artefact, clique sur **Exporter pour OVH** et enregistre `feed-export.json`.
-2. Dans WordPress, ouvre **Espace client → Réglages** du feed, puis **Importer depuis l'artefact Claude** : choisis le fichier et clique sur **Importer**.
-
-Les cases, les visuels, les validations et les remarques sont importés. L'import envoie les cases une par une, pour ne pas dépasser les limites d'envoi de l'hébergement.
+2. Dans WordPress, va dans **Extensions → Ajouter une extension → Téléverser une extension**, choisis le zip, puis clique sur **Installer**. Si la version 1 est déjà installée, clique sur **Remplacer la version actuelle par la version téléversée**. Tes feeds, visuels et validations sont conservés, et chaque feed existant devient un espace « Maison d'édition ».
+3. À la première installation, une page **Espace client** (`/espace-client/`) est créée automatiquement.
+4. Dans le menu **Espace client**, crée un espace : son nom, son type (Maison d'édition ou Client local) et le libellé des posts que le client publie lui-même.
+5. Va dans **Comptes → Ajouter** et crée le compte du client avec le rôle **Client (espace client)**. Il recevra un e-mail pour choisir son mot de passe.
+6. Dans les réglages de l'espace, coche son nom dans **Accès client**, puis enregistre.
+7. Envoie-lui l'adresse `https://madcommunication.fr/espace-client/`.
 
 ### Qui peut faire quoi
 
-| | Toi (administratrice) | Client |
+| | Toi (admin) | Client |
 |---|---|---|
-| Voir la grille, valider, laisser une remarque | ✓ | ✓ |
-| Déposer ou remplacer un visuel, réordonner les cases | ✓ | ✓ si l'option est cochée |
-| Ajouter, supprimer ou dater une case, ajouter un lien Drive, supprimer un mois | ✓ | — |
-| Accès à l'administration WordPress | ✓ | — (renvoyé vers l'espace client) |
+| Valider, laisser une remarque, remplir le questionnaire | ✓ | ✓ |
+| Déposer ou remplacer un visuel, réordonner les posts | ✓ | ✓ si l'option est cochée |
+| Ajouter, supprimer ou dater un post, importer un Excel, supprimer un mois | ✓ | — |
+| Déposer la stratégie, saisir les statistiques | ✓ | — |
+| Voir l'espace d'un autre client | ✓ (menu en haut de l'espace) | — |
+| Accès à l'administration WordPress | ✓ | — (renvoyé vers son espace) |
 
 ### Bon à savoir
 
-- **Afficher l'outil dans le thème** : décoche « Plein écran » dans **Espace client → Réglages de la page**. L'outil reste isolé du thème : ses styles ne bougent pas.
-- **Autre page** : le shortcode `[feed_client]` fonctionne dans n'importe quelle page.
-- **Visuels** : ils sont rangés dans la médiathèque sous un nom aléatoire.
-- **Suppression** : supprimer l'extension ne supprime pas les données (tables `wp_fc_*`), pour éviter de les perdre par accident.
-- **Vidéos** : comme dans l'artefact, seule une image extraite de la vidéo est enregistrée. La vidéo elle-même se partage par le lien du Reel.
-- **Compatibilité** : WordPress 6.2 ou plus récent, PHP 7.4 ou plus récent.
+- **Reprendre les données de l'artefact Claude** : dans l'artefact, clique sur **Exporter pour OVH**. Ensuite, dans **Espace client → Réglages** de l'espace, utilise **Importer depuis l'artefact Claude**.
+- **Afficher l'outil dans le thème** : décoche « Plein écran » dans **Espace client → Réglages**. L'outil reste isolé du thème : ses styles ne bougent pas.
+- **Logo** : le logo rose de ton thème est utilisé par défaut. Tu peux en indiquer un autre dans les réglages.
+- **Fichiers** : les visuels et les PDF sont rangés dans la médiathèque sous un nom aléatoire.
+- **Suppression** : supprimer l'extension ne supprime pas les données (tables `wp_fc_*`), pour éviter de les perdre par accident. Supprimer un espace dans les réglages efface tout son contenu.
+- **Vidéos** : seule une image extraite de la vidéo est enregistrée. La vidéo elle-même se partage par le lien du Reel.
+- **Compatibilité** : WordPress 6.2 ou plus récent, PHP 7.4 ou plus récent. L'import Excel demande un navigateur récent (Chrome, Edge, Firefox, ou Safari 16.4 et plus). Sur un navigateur plus ancien, enregistre le fichier en CSV.

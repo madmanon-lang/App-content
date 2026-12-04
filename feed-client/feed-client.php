@@ -1,8 +1,8 @@
 <?php
 /**
- * Plugin Name:       Feed Client – validation des publications
- * Description:       Espace client pour valider un feed Instagram prévisionnel : grille par mois, validation, remarques et glisser-déposer. Shortcode : [feed_client].
- * Version:           1.0.0
+ * Plugin Name:       Espace client M.AD
+ * Description:       Espace client sur votre site : questionnaire de démarrage, stratégie, calendrier, feed Instagram à valider et statistiques. Shortcode : [feed_client].
+ * Version:           2.0.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * License:           GPL-2.0-or-later
@@ -11,13 +11,14 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'FC_VERSION', '1.0.0' );
-define( 'FC_DB_VERSION', '1' );
+define( 'FC_VERSION', '2.0.0' );
+define( 'FC_DB_VERSION', '2' );
 define( 'FC_FILE', __FILE__ );
 define( 'FC_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FC_URL', plugin_dir_url( __FILE__ ) );
 
 require_once FC_DIR . 'includes/class-fc-db.php';
+require_once FC_DIR . 'includes/class-fc-notify.php';
 require_once FC_DIR . 'includes/class-fc-rest.php';
 require_once FC_DIR . 'includes/class-fc-front.php';
 require_once FC_DIR . 'includes/class-fc-admin.php';
@@ -50,19 +51,26 @@ function fc_activate() {
 		}
 	}
 	add_option( 'fc_fullscreen', 1 );
+	add_option( 'fc_notify', 1 );
+	add_option( 'fc_notify_email', get_option( 'admin_email' ) );
+	add_option( 'fc_questionnaire', FC_DB::default_questionnaire(), '', false );
 }
 register_activation_hook( __FILE__, 'fc_activate' );
 
-/** Mise à jour des tables si l'extension a été remplacée par une version plus récente. */
+/** Mise à jour des tables et réglages si l'extension a été remplacée par une version plus récente. */
 add_action(
 	'plugins_loaded',
 	function () {
 		if ( get_option( 'fc_db_version' ) !== FC_DB_VERSION ) {
 			FC_DB::install();
+			add_option( 'fc_notify', 1 );
+			add_option( 'fc_notify_email', get_option( 'admin_email' ) );
+			add_option( 'fc_questionnaire', FC_DB::default_questionnaire(), '', false );
 		}
 	}
 );
 
+FC_Notify::init();
 FC_REST::init();
 FC_Front::init();
 FC_Admin::init();

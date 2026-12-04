@@ -1,4 +1,5 @@
-/* Feed Client : grille de validation (reprise de l'artefact Claude, branchée sur WordPress). */
+/* Espace client M.AD : onglets questionnaire, stratégie, calendrier, feed à valider et statistiques,
+   branchés sur l'API WordPress de l'extension. Seul l'onglet affiché est dessiné. */
 (() => {
 "use strict";
 const host = document.getElementById("fc-app");
@@ -11,13 +12,32 @@ if (!root) { // navigateurs sans Shadow DOM déclaratif
   if (tpl) { root.appendChild(tpl.content.cloneNode(true)); tpl.remove(); }
 }
 const BOOT = JSON.parse(bootEl.textContent);
+const ID = BOOT.feedId;
 
+/* ---------- outils ---------- */
 const MONTHS=["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
 const MONTHS_FULL=["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
 const WD=["dim.","lun.","mar.","mer.","jeu.","ven.","sam."];
+const DAYS=["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 const $=id=>root.getElementById(id);
 const $$=sel=>root.querySelectorAll(sel);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const isoOf=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const dateOf=s=>{const [y,m,d]=String(s||"").split("-").map(Number);return y?new Date(y,m-1,d):null;};
+const label=s=>{const d=dateOf(s);return d?WD[d.getDay()]+" "+d.getDate()+" "+MONTHS[d.getMonth()]:"Sans date";};
+const longLabel=s=>{const d=dateOf(s);return d?DAYS[d.getDay()]+" "+d.getDate()+" "+MONTHS_FULL[d.getMonth()]:"Sans date";};
+const when=t=>new Date(t).toLocaleString("fr-FR",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"});
+const dayLong=t=>new Date(t).toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
+const monthName=m=>{const [y,mm]=String(m).split("-").map(Number);const n=MONTHS_FULL[mm-1]||"";return n?n[0].toUpperCase()+n.slice(1)+" "+y:m;};
+const monthKey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1);
+const addMonths=(m,k)=>{const [y,mm]=m.split("-").map(Number);return monthKey(new Date(y,mm-1+k,1));};
+const sizeOf=b=>b>=1048576?(b/1048576).toLocaleString("fr-FR",{maximumFractionDigits:1})+" Mo":Math.max(1,Math.round(b/1024))+" Ko";
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const fullUrl=m=>m?(m.preview||m.full||null):null;
+const thumbUrl=m=>m?(m.preview||m.thumb||m.full||null):null;
+const obj=v=>v&&!Array.isArray(v)&&typeof v==="object"?v:{};
+const reduceMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const SVG={
   reel:'<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-label="Reel"><path d="M8 5.5v13l11-6.5z"/></svg>',
   carousel:'<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-label="Carrousel"><path d="M7 3h11a3 3 0 0 1 3 3v11h-2V6a1 1 0 0 0-1-1H7z"/><rect x="3" y="7" width="14" height="14" rx="2.5"/></svg>',
@@ -28,30 +48,29 @@ const GLYPH={
   carousel:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3h11a3 3 0 0 1 3 3v11h-2V6a1 1 0 0 0-1-1H7z"/><rect x="3" y="7" width="14" height="14" rx="2.5"/></svg>',
   reel:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>'
 };
-const dateOf=s=>{const [y,m,d]=String(s||"").split("-").map(Number);return y?new Date(y,m-1,d):null;};
-const label=s=>{const d=dateOf(s);return d?WD[d.getDay()]+" "+d.getDate()+" "+MONTHS[d.getMonth()]:"Sans date";};
-const longLabel=s=>{const d=dateOf(s);return d?["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"][d.getDay()]+" "+d.getDate()+" "+MONTHS_FULL[d.getMonth()]:"Sans date";};
-const when=t=>new Date(t).toLocaleString("fr-FR",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"});
-const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const fullUrl=m=>m?(m.preview||m.full||null):null;
-const thumbUrl=m=>m?(m.preview||m.thumb||m.full||null):null;
+const FMT={carousel:"Carrousel",single:"Post simple",reel:"Reel"};
 
 /* ---------- état ---------- */
 const canManage=!!BOOT.user.manage, canArrange=!!BOOT.user.arrange;
-let tiles=BOOT.state.tiles||[], reviews=BOOT.state.reviews||{}, settings=BOOT.state.settings||{};
-let version=BOOT.state.version||0;
-const now=new Date(), thisMonth=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
-const MKEY="fc-month-"+BOOT.feedId;
+const S=BOOT.state;
+const TABS=(S.space&&S.space.tabs)||["feed"];
+let tiles=S.tiles||[], reviews=obj(S.reviews), settings=S.settings||{};
+let quiz=S.questionnaire||null, docs=S.docs||[], stats=obj(S.stats);
+let version=S.version||0;
+const now=new Date(), thisMonth=monthKey(now), todayIso=isoOf(now);
+const MKEY="fc-month-"+ID;
 let month=store.get(MKEY)||thisMonth;
 const clientLabel=()=>settings.clientLabel||"Géré côté client";
 const monthOf=t=>String(t.date||"").slice(0,7);
 const feed=()=>[...tiles].sort((a,b)=>monthOf(b).localeCompare(monthOf(a))||a.pos-b.pos);
 const inMonth=m=>feed().filter(t=>monthOf(t)===m);
-const monthName=m=>{const [y,mm]=m.split("-").map(Number);const n=MONTHS_FULL[mm-1]||"";return n?n[0].toUpperCase()+n.slice(1)+" "+y:m;};
 function months(){
   const set=new Set([...(settings.months||[]),...tiles.map(monthOf).filter(Boolean)]);
   return [...set].sort();
 }
+function formatOf(t){if(t.format)return t.format;if(t.media&&t.media.type==="video")return"reel";return null;}
+function stateOf(t){if(t.kind==="client")return null;const r=reviews[t.id]||{};if(r.validated)return"ok";if(r.changes)return"fix";return fullUrl(t.media)?"todo":null;}
+const todoList=()=>tiles.filter(t=>stateOf(t)==="todo").sort((a,b)=>String(a.date).localeCompare(String(b.date)));
 
 /* ---------- échanges avec WordPress ---------- */
 function apiUrl(path,query){
@@ -59,8 +78,9 @@ function apiUrl(path,query){
   if(query)u+=(u.includes("?")?"&":"?")+new URLSearchParams(query);
   return u;
 }
-async function api(path,{method="POST",body,form,query}={}){
+async function api(path,{method="POST",body,form,query,keepalive}={}){
   const opt={method,credentials:"same-origin",headers:{"X-WP-Nonce":BOOT.nonce,"Accept":"application/json"}};
+  if(keepalive)opt.keepalive=true;
   if(form)opt.body=form;
   else if(body!==undefined){opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(body);}
   let r;
@@ -72,13 +92,12 @@ async function api(path,{method="POST",body,form,query}={}){
 let expired=false;
 function errMsg(e){
   const c=e&&e.code;
-  if(c==="rest_cookie_invalid_nonce"||c==="rest_not_logged_in"||(e&&e.status===401)){expired=true;return"Ta session a expiré : recharge la page pour continuer.";}
-  if(c==="network")return"Connexion perdue. Vérifie ta connexion internet puis réessaie.";
-  if(c==="too_large")return"Fichier trop lourd, même réduit.";
-  if(c==="fc_forbidden")return"Ton accès ne permet pas cette action.";
-  if(c==="fc_not_found")return(e.message||"Élément introuvable.");
+  if(c==="rest_cookie_invalid_nonce"||c==="rest_not_logged_in"||(e&&e.status===401)){expired=true;return"Votre session a expiré : rechargez la page pour continuer.";}
+  if(c==="network")return"Connexion perdue. Vérifiez votre connexion internet puis réessayez.";
+  if(c==="too_large"||(e&&e.status===413))return"Fichier trop lourd pour l'hébergement.";
+  if(c==="fc_forbidden")return(e.message||"Votre accès ne permet pas cette action.");
   if(e&&e.message&&/^fc_/.test(c||""))return e.message;
-  return"L'enregistrement a échoué. Réessaie dans un instant.";
+  return"L'enregistrement a échoué. Réessayez dans un instant.";
 }
 // Les écritures passent l'une après l'autre : l'ordre est respecté et l'affichage reste cohérent.
 let queue=Promise.resolve(), pending=0, stale=false;
@@ -92,52 +111,107 @@ function write(fn){
   queue=p;
   return p;
 }
+// Pendant une saisie, on ne redessine pas l'onglet : il le sera dès que le champ est quitté.
+const typing=()=>{const ae=root.activeElement;return !!ae&&(ae.tagName==="TEXTAREA"||(ae.tagName==="INPUT"&&/^(text|url|date|month|number|search)$/.test(ae.type)));};
+let deferred=false;
 // Mise à jour discrète : toutes les 10 s, seulement si la page est visible et si quelque chose a changé.
 let refreshing=false;
 async function refresh(){
   if(refreshing||pending||expired||dragId)return;
   refreshing=true;
   try{
-    const d=await api("feeds/"+BOOT.feedId,{method:"GET",query:{since:version}});
+    const d=await api("feeds/"+ID,{method:"GET",query:{since:version}});
     if(d&&d.changed&&!pending&&!dragId){
-      version=d.version; tiles=d.tiles||[]; reviews=Array.isArray(d.reviews)?{}:(d.reviews||{}); settings=d.settings||{};
-      applySettings(); render();
+      version=d.version; tiles=d.tiles||[]; reviews=obj(d.reviews); settings=d.settings||{};
+      if(d.questionnaire)quiz=d.questionnaire;
+      docs=d.docs||[]; stats=obj(d.stats);
+      applySettings(); rerender(true);
     }
   }catch(e){ if(e&&(e.status===401||e.status===403||e.code==="rest_cookie_invalid_nonce"))setStatus(errMsg({code:"rest_cookie_invalid_nonce"}),true); }
   finally{refreshing=false;}
 }
-setInterval(()=>{if(!document.hidden)refresh();},10000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
+setInterval(()=>{if(document.hidden)return; if(deferred&&!typing()){deferred=false;renderView();} refresh();},10000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();else flushQuiz(false,true);});
 window.addEventListener("focus",()=>refresh());
+window.addEventListener("pagehide",()=>flushQuiz(false,true));
 
-/* ---------- barre du haut ---------- */
-function renderAppbar(){
-  const L=[], R=[];
-  if(BOOT.site)L.push(`<a href="${esc(BOOT.site.url)}">← ${esc(BOOT.site.name)}</a>`);
-  if(BOOT.feeds.length>1)L.push(`<label>Feed <select id="feedSel">${BOOT.feeds.map(f=>`<option value="${esc(f.url)}" ${f.id===BOOT.feedId?"selected":""}>${esc(f.name)}</option>`).join("")}</select></label>`);
+let statusTimer=null;
+function setStatus(msg,err){
+  const s=$("status"); clearTimeout(statusTimer);
+  s.className="status"+(err?" err":""); s.textContent=msg||"";
+  if(msg&&!err)statusTimer=setTimeout(()=>{s.textContent="";},5000);
+}
+$("status").addEventListener("click",()=>setStatus(""));
+
+/* ---------- barre du haut et onglets ---------- */
+function renderTop(){
+  const R=[];
+  if(BOOT.feeds.length>1)R.push(`<select id="feedSel" aria-label="Changer d'espace">${BOOT.feeds.map(f=>`<option value="${esc(f.url)}" ${f.id===ID?"selected":""}>${esc(f.name)}</option>`).join("")}</select>`);
   R.push(`<span class="who">${esc(BOOT.user.name)}</span>`);
-  if(BOOT.admin)R.push(`<a href="${esc(BOOT.admin)}">Réglages du feed</a>`);
+  if(BOOT.admin)R.push(`<a href="${esc(BOOT.admin)}">Réglages</a>`);
   R.push(`<a href="${esc(BOOT.logout)}">Se déconnecter</a>`);
-  $("appbarL").innerHTML=L.join(""); $("appbarR").innerHTML=R.join("");
-  const fs=$("feedSel"); if(fs)fs.onchange=()=>{location.href=fs.value;};
+  $("topnav").innerHTML=R.join("");
+  const fs=$("feedSel"); if(fs)fs.onchange=()=>{location.href=fs.value+location.hash;};
+  if(canManage&&S.space)$("heroSide").innerHTML=`<span class="pill">${esc((BOOT.types||{})[S.space.type]||"")}</span>`;
+}
+const VIEWS={feed:()=>renderFeed(),calendrier:()=>renderCal(),questionnaire:()=>renderQuiz(),strategie:f=>renderStrat(f),stats:()=>renderStats()};
+let current=null;
+function show(v,push){
+  if(!TABS.includes(v))v=TABS[0];
+  current=v;
+  TABS.forEach(t=>{const s=$("v-"+t),b=$("tab-"+t);if(s)s.hidden=t!==v;if(b){b.setAttribute("aria-selected",String(t===v));b.tabIndex=t===v?0:-1;}});
+  $("timeline").classList.toggle("on",v==="feed");
+  const tb=$("tab-"+v), bar=$("vtabs");
+  if(tb&&bar&&bar.scrollWidth>bar.clientWidth)bar.scrollLeft=Math.max(0,tb.offsetLeft-(bar.clientWidth-tb.offsetWidth)/2);
+  if(push&&location.hash!=="#"+v)history.pushState(null,"","#"+v);
+  deferred=false; renderView();
+}
+function renderView(force){ if(current&&VIEWS[current])VIEWS[current](force); }
+// Après un changement : pastilles des onglets, onglet affiché et fiche ouverte.
+function rerender(fromRefresh){
+  badges();
+  if(fromRefresh&&typing()&&current!=="feed")deferred=true; else renderView();
+  if($("dlg").open&&openId)fillSheet(openId,true);
+}
+function badges(){
+  const set=(t,txt,dot,title)=>{const b=root.querySelector("#tab-"+t+" .b");if(!b)return;b.hidden=!txt&&!dot;b.textContent=dot?"":txt;b.classList.toggle("dot",!!dot);if(title)b.title=title;else b.removeAttribute("title");};
+  const n=todoList().length;
+  set("feed",n?String(n):"",false,n?n+" à valider":"");
+  set("questionnaire","",!canManage&&quiz&&quiz.status!=="submitted","À remplir");
+}
+$$(".vtab").forEach(b=>{
+  b.addEventListener("click",()=>show(b.dataset.v,true));
+  b.addEventListener("keydown",e=>{
+    if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;
+    const i=TABS.indexOf(b.dataset.v), n=TABS[(i+(e.key==="ArrowRight"?1:-1)+TABS.length)%TABS.length];
+    show(n,true); $("tab-"+n).focus();
+  });
+});
+window.addEventListener("popstate",()=>{const h=location.hash.slice(1);if(TABS.includes(h)&&h!==current)show(h);});
+function initialTab(){
+  const h=location.hash.slice(1);
+  if(TABS.includes(h))return h;
+  if(!canManage&&TABS.includes("questionnaire")&&quiz&&quiz.status!=="submitted")return"questionnaire";
+  if(TABS.includes("feed"))return"feed";
+  return TABS[0];
 }
 
-/* ---------- mois ---------- */
-function renderTabs(){
+/* ---------- feed : mois ---------- */
+function renderMonths(){
+  const el=$("months"); if(!el)return;
   const ms=months(); if(!ms.includes(month)&&ms.length)month=ms[ms.length-1];
-  $("tabs").innerHTML='<span class="hint">Aller à</span>'+ms.map(m=>`<button class="tab" type="button" data-m="${m}" aria-pressed="${m===month}">${esc(monthName(m))}</button>`).join("")
-    +(canManage?'<button class="tab add" id="addmonth" type="button">+ Ajouter un mois</button>':"");
-  $("tabs").querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{month=b.dataset.m;store.set(MKEY,month);renderTabs();jumpTo(month);});
+  el.innerHTML=ms.map(m=>`<button class="mtab" type="button" data-m="${m}" aria-pressed="${m===month}">${esc(monthName(m))}</button>`).join("")
+    +(canManage?'<button class="mtab add" id="addmonth" type="button">+ Ajouter un mois</button>':"");
+  el.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{month=b.dataset.m;store.set(MKEY,month);renderMonths();jumpTo(month);});
   $("timeline").innerHTML=[...ms].reverse().map(m=>{
     const todo=tiles.filter(t=>monthOf(t)===m&&stateOf(t)==="todo").length;
     return `<button class="tl-item" type="button" data-m="${m}" aria-current="${m===spyMonth}"><span>${esc(monthName(m))}${todo?`<small>${todo} à valider</small>`:""}</span><span class="dot"></span>${todo?'<span class="td" aria-hidden="true"></span>':""}</button>`;
   }).join("");
   $("timeline").querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{month=b.dataset.m;store.set(MKEY,month);spyMonth=month;markTimeline();jumpTo(month);});
   const am=$("addmonth"); if(am)am.onclick=()=>{
-    const last=ms[ms.length-1]||month; let [y,mm]=last.split("-").map(Number); if(ms.length){mm++; if(mm>12){mm=1;y++;}}
-    const nm=y+"-"+String(mm).padStart(2,"0"); month=nm; store.set(MKEY,month);
-    saveSetting({months:[...new Set([...(settings.months||[]),nm])].sort()}); render();
-    setStatus(monthName(nm)+" ajouté. Clique sur « Ajouter une case » pour créer ses publications.");
+    const last=ms[ms.length-1]||month; const nm=ms.length?addMonths(last,1):last; month=nm; store.set(MKEY,month);
+    saveSetting({months:[...new Set([...(settings.months||[]),nm])].sort()}); renderFeed();
+    setStatus(monthName(nm)+" ajouté. Clique sur « Ajouter un post » pour créer ses publications.");
   };
 }
 let spyMonth=null, spyTick=false;
@@ -150,7 +224,7 @@ const io="IntersectionObserver" in window?new IntersectionObserver(es=>{
 },{threshold:0.4}):null;
 function watchTiles(){if(!io)return;io.disconnect();seen.clear();$$(".tile").forEach(el=>io.observe(el));}
 function spy(){
-  spyTick=false; if(io&&seen.size)return;
+  spyTick=false; if(current!=="feed"||(io&&seen.size))return;
   const firsts=[...$$(".tile .mchip")].map(c=>c.closest(".tile"));
   if(!firsts.length)return;
   let cur=firsts[0].dataset.month;
@@ -160,33 +234,28 @@ function spy(){
 window.addEventListener("scroll",()=>{if(!spyTick){spyTick=true;requestAnimationFrame(spy);}},{passive:true});
 function jumpTo(m){
   const el=root.querySelector('.tile[data-month="'+m+'"]');
-  if(!el){setStatus("Aucune publication en "+monthName(m).toLowerCase()+" pour l'instant."+(canManage?" Clique sur « Ajouter une case ».":""));return;}
-  el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+  if(!el){setStatus("Aucun post en "+monthName(m).toLowerCase()+" pour l'instant."+(canManage?" Clique sur « Ajouter un post ».":""));return;}
+  el.scrollIntoView({behavior:reduceMotion()?"auto":"smooth",block:"start"});
   root.querySelectorAll('.tile[data-month="'+m+'"]').forEach(x=>{x.classList.remove("flash");void x.offsetWidth;x.classList.add("flash");});
 }
 const busy=new Set();
-function setStatus(msg,err){const s=$("status");s.className="status"+(err?" err":"");s.textContent=msg||"";}
 
-/* ---------- grille ---------- */
-function formatOf(t){if(t.format)return t.format;if(t.media&&t.media.type==="video")return"reel";return null;}
-function stateOf(t){if(t.kind==="client")return null;const r=reviews[t.id]||{};if(r.validated)return"ok";if(r.changes)return"fix";return fullUrl(t.media)?"todo":null;}
+/* ---------- feed : grille ---------- */
 function imgTag(m,i,cls){
   if(m.preview)return `<img alt=""${cls?` class="${cls}"`:""} src="${esc(m.preview)}">`;
   const srcset=m.thumb&&m.thumb!==m.full?` srcset="${esc(m.thumb)} ${m.tw||640}w, ${esc(m.full)} ${m.w||1440}w" sizes="(max-width: 967px) 33vw, 311px"`:"";
   return `<img alt="" src="${esc(m.thumb||m.full)}"${srcset} loading="${i<9?"eager":"lazy"}" decoding="async">`;
 }
 function renderTodo(){
-  const fmt={carousel:"Carrousel",single:"Image unique",reel:"Reel"};
   const list=todoList();
   $("todoCount").textContent=list.length;
-  $("todoList").innerHTML=list.length?list.map(t=>`<li><button class="todo-item" type="button" data-id="${t.id}"><img alt="" src="${esc(thumbUrl(t.media))}" loading="lazy" decoding="async"><span class="tx"><b>${esc(t.subject)}</b><span>${esc(longLabel(t.date))}${fmt[formatOf(t)]?" · "+fmt[formatOf(t)]:""}</span></span></button></li>`).join("")
+  $("todoList").innerHTML=list.length?list.map(t=>`<li><button class="todo-item" type="button" data-id="${t.id}"><img alt="" src="${esc(thumbUrl(t.media))}" loading="lazy" decoding="async"><span class="tx"><b>${esc(t.subject)}</b><span>${esc(longLabel(t.date))}${FMT[formatOf(t)]?" · "+FMT[formatOf(t)]:""}</span></span></button></li>`).join("")
     :'<li class="todo-empty">Rien à valider pour l\'instant.</li>';
   $("todoList").querySelectorAll(".todo-item").forEach(b=>b.onclick=()=>openSheet(b.dataset.id));
 }
-const todoList=()=>tiles.filter(t=>stateOf(t)==="todo").sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-function stats(){
+function counts(){
   const n=s=>tiles.filter(t=>stateOf(t)===s).length;
-  $("stats").innerHTML=`<li><b>${n("todo")}</b><span>à valider</span></li><li><b>${n("fix")}</b><span>à modifier</span></li><li><b>${n("ok")}</b><span>validées</span></li>`;
+  $("counts").innerHTML=`<li><b>${n("todo")}</b><span>à valider</span></li><li><b>${n("fix")}</b><span>à modifier</span></li><li><b>${n("ok")}</b><span>validés</span></li>`;
 }
 function linkInfo(t){
   const f=formatOf(t);
@@ -199,16 +268,17 @@ function tileInner(t,i){
   let body;
   if(has) body=imgTag(t.media,i);
   else if(t.kind==="client") body=`<div class="ph"><span class="kicker">${esc(clientLabel())}</span><span class="subj">${esc(t.subject)}</span></div>`;
-  else body=`<div class="ph"><span class="subj">${esc(t.subject)}</span>${canArrange?"<span>Dépose une image ou une vidéo</span>":"<span>À venir</span>"}</div>`;
+  else body=`<div class="ph"><span class="subj">${esc(t.subject)}</span>${canArrange?"<span>Déposez une image ou une vidéo</span>":"<span>Visuel à venir</span>"}</div>`;
   const li=linkInfo(t);
   const left=(has&&t.kind==="client"?`<span class="ctag">${esc(clientLabel())}</span>`:"")+(t.folder?`<a class="folder-link" href="${esc(t.folder)}" target="_blank" rel="noopener" title="${li.label}" aria-label="${li.label}">${li.small}</a>`:"");
   const st=stateOf(t);
   const big=st==="ok"?'<span class="stamp ok"><i>✓</i>Validé</span>':st==="fix"?'<span class="stamp fix"><i>✎</i>À modifier</span>':st==="todo"?'<span class="stamp todo"><i></i>À valider</span>':"";
-  const right=(r.remark&&t.kind!=="client"?'<span class="pill note">Remarque</span>':"")+(formatOf(t)==="reel"?SVG.reel:formatOf(t)==="carousel"?SVG.carousel:"");
+  const right=(r.remark&&t.kind!=="client"?'<span class="tag-note">Remarque</span>':"")+(formatOf(t)==="reel"?SVG.reel:formatOf(t)==="carousel"?SVG.carousel:"");
   return body+big+`<div class="marks"><span class="l">${left}</span><span class="r">${right}</span></div><span class="date"><b>${esc(label(t.date))}</b><small>${esc(t.subject)}</small></span>`+(busy.has(t.id)?'<div class="busy"><span class="spin"></span>Envoi…</div>':"");
 }
-function render(){
-  renderTabs();
+function renderFeed(){
+  if(!$("v-feed"))return;
+  renderMonths();
   const g=$("grid"), frag=document.createDocumentFragment();
   const list=feed(); let prevM=null;
   list.forEach((t,i)=>{
@@ -225,9 +295,8 @@ function render(){
     frag.appendChild(el);
   });
   g.replaceChildren(frag);
-  if(!list.length)g.innerHTML='<p class="hint" style="grid-column:1/-1">Aucune publication pour l\'instant.'+(canManage?" Ajoute une case pour commencer.":"")+'</p>';
-  stats(); renderTodo(); watchTiles(); requestAnimationFrame(spy);
-  if($("dlg").open&&openId)fillSheet(openId,true);
+  if(!list.length)g.innerHTML='<p class="hint" style="grid-column:1/-1;padding:30px 0">'+(canManage?"Aucun post pour l'instant : ajoute un post ou importe un fichier Excel pour commencer.":"Aucune publication pour l'instant.")+'</p>';
+  counts(); renderTodo(); watchTiles(); requestAnimationFrame(spy);
 }
 
 /* ---------- glisser-déposer ---------- */
@@ -248,7 +317,7 @@ function wireDnD(el,t){
     if(dragId&&dragId!==t.id)moveTile(dragId,t.id);
   });
 }
-// Empêche le navigateur d'ouvrir un fichier lâché à côté d'une case
+// Empêche le navigateur d'ouvrir un fichier lâché à côté d'une zone de dépôt
 window.addEventListener("dragover",e=>{if(hasFiles(e))e.preventDefault();});
 window.addEventListener("drop",e=>{if(hasFiles(e))e.preventDefault();});
 
@@ -256,15 +325,31 @@ const putTile=nt=>{if(!nt)return;const i=tiles.findIndex(x=>x.id===nt.id);if(i<0
 async function moveTile(fromId,toId){
   const a=tiles.find(x=>x.id===fromId), b=tiles.find(x=>x.id===toId);
   if(!a||!b)return;
-  if(monthOf(a)!==monthOf(b)){setStatus("Pour passer une publication à un autre mois, change sa date dans sa fiche.",true);return;}
+  if(monthOf(a)!==monthOf(b)){setStatus(canManage?"Pour passer un post à un autre mois, change sa date dans sa fiche ou glisse-le dans le calendrier.":"Un post se déplace à l'intérieur de son mois.",true);return;}
   const v=inMonth(monthOf(a)), from=v.findIndex(x=>x.id===fromId), to=v.findIndex(x=>x.id===toId);
   const rest=v.filter(x=>x.id!==fromId), idx=rest.findIndex(x=>x.id===toId);
   const insertAt=from<to?idx+1:idx; // vers le bas : après la cible ; vers le haut : avant
   const prev=rest[insertAt-1], next=rest[insertAt];
   const pos=prev&&next?(prev.pos+next.pos)/2:prev?prev.pos+1:next?next.pos-1:0;
-  tiles=tiles.map(x=>x.id===fromId?{...x,pos}:x); render();
+  tiles=tiles.map(x=>x.id===fromId?{...x,pos}:x); rerender();
   const res=await write(()=>api("tiles/"+fromId,{body:{pos}}));
   if(res&&res.tile){putTile(res.tile);}
+}
+// Position d'un nouveau post : avant le premier post plus ancien de son mois (le plus récent reste en haut).
+function posFor(iso){
+  const list=inMonth(iso.slice(0,7));
+  let idx=list.findIndex(t=>String(t.date)<iso); if(idx<0)idx=list.length;
+  const prev=list[idx-1], next=list[idx];
+  return prev&&next?(prev.pos+next.pos)/2:prev?prev.pos+1:next?next.pos-1:0;
+}
+async function addPost(iso,btn){
+  if(btn)btn.disabled=true;
+  const res=await write(()=>api("feeds/"+ID+"/tiles",{body:{pos:posFor(iso),date:iso,subject:"Nouveau post",kind:"feed"}}));
+  if(btn)btn.disabled=false;
+  if(res&&res.tile){
+    putTile(res.tile); rerender(); openSheet(res.tile.id);
+    const s=$("fsubj"); if(s){s.focus();s.select();}
+  }
 }
 
 /* ---------- visuels ---------- */
@@ -293,37 +378,37 @@ function videoFrame(file){
 }
 const preload=url=>new Promise(r=>{const i=new Image();i.onload=i.onerror=()=>r();i.src=url;setTimeout(r,8000);});
 async function attachFile(id,file){
-  if(!canArrange){setStatus("Ton accès ne permet pas d'ajouter des visuels.",true);return;}
+  if(!canArrange){setStatus("Votre accès ne permet pas d'ajouter des visuels.",true);return;}
   const isVid=/^video\//.test(file.type)||/\.(mov|mp4|m4v|webm)$/i.test(file.name);
   const isImg=/^image\//.test(file.type);
   if(!isVid&&!isImg){setStatus("« "+file.name+" » n'est ni une image ni une vidéo.",true);return;}
-  busy.add(id); render();
+  busy.add(id); rerender();
   let blob, local=null;
   try{blob=isVid?await videoFrame(file):await imageToJpeg(file);}
   catch(e){
-    busy.delete(id); render();
-    setStatus(e&&e.message==="vidéo illisible"?"Ce navigateur ne peut pas lire cette vidéo. Exporte-la en MP4 ou dépose plutôt une image de couverture.":"Cette image n'a pas pu être lue. Essaie en JPG ou PNG.",true);
+    busy.delete(id); rerender();
+    setStatus(e&&e.message==="vidéo illisible"?"Ce navigateur ne peut pas lire cette vidéo. Exportez-la en MP4 ou déposez plutôt une image de couverture.":"Cette image n'a pas pu être lue. Essayez en JPG ou PNG.",true);
     return;
   }
   // Aperçu immédiat pendant l'envoi
   const t=tiles.find(x=>x.id===id), before=t&&t.media;
   local=URL.createObjectURL(blob);
-  if(t){t.media={preview:local,type:isVid?"video":"image",name:file.name};render();}
+  if(t){t.media={preview:local,type:isVid?"video":"image",name:file.name};rerender();}
   const form=new FormData(); form.append("file",blob,"visuel.jpg"); form.append("type",isVid?"video":"image"); form.append("name",file.name);
   const res=await write(()=>api("tiles/"+id+"/media",{form}));
   if(res&&res.tile){
     if(res.tile.media)await preload(res.tile.media.thumb||res.tile.media.full);
     putTile(res.tile);
-    setStatus(isVid?"Vidéo ajoutée : la case affiche une image extraite de la vidéo.":"Image ajoutée.");
+    setStatus(isVid?"Vidéo ajoutée : le post affiche une image extraite de la vidéo.":"Image ajoutée.");
   }else{
     const cur=tiles.find(x=>x.id===id); if(cur&&cur.media&&cur.media.preview===local)cur.media=before||null;
   }
-  busy.delete(id); render(); URL.revokeObjectURL(local);
+  busy.delete(id); rerender(); URL.revokeObjectURL(local);
 }
 let pickFor=null;
 $("picker").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f&&pickFor)attachFile(pickFor,f);});
 
-/* ---------- fiche ---------- */
+/* ---------- fiche d'un post ---------- */
 let openId=null, confirmDel=false;
 function openSheet(id){openId=id;confirmDel=false;fillSheet(id,false);if(!$("dlg").open)$("dlg").showModal();}
 $("close").onclick=()=>$("dlg").close();
@@ -342,34 +427,32 @@ function fillSheet(id,refresh){
   $("sheet").innerHTML=`
   <div class="col">
     <div class="preview ${!has&&t.kind==="client"?"client":""}" id="drop">${prev}</div>
-    ${canArrange?`<div class="row"><button class="btn ghost" id="pick" type="button">${has?"Remplacer":"Ajouter un visuel"}</button>${has&&canManage?'<button class="btn danger" id="rm" type="button">Retirer</button>':""}</div>
-    <p class="meta" style="margin:0">${t.media&&t.media.type==="video"?"Vidéo : la case affiche une image extraite.":"Tu peux aussi glisser un fichier sur l'aperçu."}</p>`:""}
+    ${canArrange?`<div class="row"><button class="btn ghost sm" id="pick" type="button">${has?"Remplacer":"Ajouter un visuel"}</button>${has&&canManage?'<button class="btn danger sm" id="rm" type="button">Retirer</button>':""}</div>
+    <p class="meta" style="margin:0">${t.media&&t.media.type==="video"?"Vidéo : le post affiche une image extraite.":"Vous pouvez aussi glisser un fichier sur l'aperçu."}</p>`:""}
   </div>
   <div class="col">
     <div>
-      <p class="eyebrow" style="margin:0 0 4px">${esc(longLabel(t.date))}</p>
+      <p class="when">${esc(longLabel(t.date))}</p>
       <h2 id="dlgTitle">${esc(t.subject)}</h2>
     </div>
     ${canManage?`
     <div class="row">
-      <div class="field" style="flex:0 0 160px"><label for="fdate">Date</label><input id="fdate" type="date" value="${esc(t.date)}"></div>
-      <div class="field" style="flex:1 1 200px"><label for="fsubj">Sujet</label><input id="fsubj" type="text" value="${esc(t.subject)}"></div>
+      <div class="field" style="flex:0 0 170px"><label for="fdate">Date</label><input id="fdate" type="date" value="${esc(t.date)}"></div>
+      <div class="field" style="flex:1 1 200px"><label for="fsubj">Titre du post</label><input id="fsubj" type="text" value="${esc(t.subject)}"></div>
     </div>
-    <div class="row">
-      <label class="check"><input type="checkbox" id="fclient" ${t.kind==="client"?"checked":""}> ${esc(clientLabel())}</label>
-    </div>
+    <label class="check"><input type="checkbox" id="fclient" ${t.kind==="client"?"checked":""}> ${esc(clientLabel())}</label>
     <div class="field">
       <span class="lab">Format</span>
       <div class="status-pick" role="radiogroup" aria-label="Format">
-        ${[["carousel","Carrousel"],["single","Image unique"],["reel","Reel"]].map(([v,l])=>`<label><input type="radio" name="fformat" value="${v}" ${formatOf(t)===v?"checked":""}> ${l}</label>`).join("")}
+        ${Object.entries(FMT).map(([v,l])=>`<label><input type="radio" name="fformat" value="${v}" ${formatOf(t)===v?"checked":""}> ${l}</label>`).join("")}
       </div>
-    </div>`:(formatOf(t)?`<p class="meta" style="margin:0">Format : ${{carousel:"Carrousel",single:"Image unique",reel:"Reel"}[formatOf(t)]}</p>`:"")}
+    </div>`:(formatOf(t)?`<p class="meta" style="margin:0">Format : ${FMT[formatOf(t)]}</p>`:"")}
     ${formatOf(t)==="single"?"":`<div class="field">
       <span class="lab">${linkInfo(t).lab}</span>
       ${t.folder?`<a class="foldercard" href="${esc(t.folder)}" target="_blank" rel="noopener">${linkInfo(t).big}<span>${linkInfo(t).label}</span></a>`:(canManage?"":'<span class="meta">Aucun lien ajouté.</span>')}
       ${canManage?`<input id="ffolder" type="url" placeholder="${linkInfo(t).ph}" value="${esc(t.folder||"")}" aria-label="${linkInfo(t).lab}">`:""}
     </div>`}
-    ${t.kind==="client"?`<p class="meta" style="margin:0">Contenu « ${esc(clientLabel().toLowerCase())} » : pas de validation nécessaire.</p>`:`<div class="box">
+    ${t.kind==="client"?`<p class="meta" style="margin:0">Post « ${esc(clientLabel().toLowerCase())} » : pas de validation nécessaire.</p>`:`<div class="box">
       <h3>Validation</h3>
       <div class="status-pick">
         <label class="ok"><input type="checkbox" id="rok" ${r.validated?"checked":""}> ✓ Validé</label>
@@ -377,22 +460,22 @@ function fillSheet(id,refresh){
       </div>
       <div class="field"><label for="rnote">Remarque</label><textarea id="rnote" placeholder="Ce qui est à modifier, une question…">${esc(r.remark||"")}</textarea></div>
       <div class="row"><button class="btn" id="rsave" type="button">Enregistrer</button><span class="meta" id="rmeta">${r.at?"Mis à jour"+(r.byName?" par "+esc(r.byName):"")+" le "+when(r.at):""}</span></div>
-      ${others.length?`<button class="btn ghost next" id="rnext" type="button">Publication suivante à valider →</button>`:""}
+      ${others.length?`<button class="btn ghost sm next" id="rnext" type="button">Publication suivante à valider →</button>`:""}
     </div>`}
-    ${canManage?`<div class="confirm" id="delzone">${confirmDel?'Supprimer cette case et son visuel ? <button class="btn danger" id="delyes" type="button">Oui, supprimer</button><button class="btn ghost" id="delno" type="button">Annuler</button>':'<button class="btn danger" id="del" type="button">Supprimer la case</button>'}</div>`:""}
+    ${canManage?`<div class="confirm" id="delzone">${confirmDel?'Supprimer ce post et son visuel ? <button class="btn danger sm" id="delyes" type="button">Oui, supprimer</button><button class="btn ghost sm" id="delno" type="button">Annuler</button>':'<button class="btn danger sm" id="del" type="button">Supprimer le post</button>'}</div>`:""}
   </div>`;
   wireSheet(t);
 }
 function patchTile(id,patch){
-  const t=tiles.find(x=>x.id===id); if(t)Object.assign(t,patch); render();
-  return write(()=>api("tiles/"+id,{body:patch})).then(res=>{if(res&&res.tile){putTile(res.tile);render();}return res;});
+  const t=tiles.find(x=>x.id===id); if(t)Object.assign(t,patch); rerender();
+  return write(()=>api("tiles/"+id,{body:patch})).then(res=>{if(res&&res.tile){putTile(res.tile);rerender();}return res;});
 }
-async function saveReview(id,quiet){
+async function saveReview(id){
   const btn=$("rsave"); if(btn)btn.disabled=true;
   const body={validated:$("rok").checked,changes:$("rfix").checked,remark:$("rnote").value.trim()};
-  reviews[id]={...(reviews[id]||{}),...body}; render();
+  reviews[id]={...(reviews[id]||{}),...body}; rerender();
   const res=await write(()=>api("tiles/"+id+"/review",{body}));
-  if(res&&res.review){reviews[id]=res.review; render(); const m=$("rmeta"); if(m&&openId===id){m.textContent="Enregistré ✓";m.className="meta saved";}}
+  if(res&&res.review){reviews[id]=res.review; rerender();}
   if($("rsave"))$("rsave").disabled=false;
   return res;
 }
@@ -401,85 +484,648 @@ function wireSheet(t){
   on("pick","click",()=>{pickFor=id;$("picker").click();});
   on("rm","click",()=>patchTile(id,{media:null}));
   const drop=$("drop");
-  if(canArrange&&drop){drop.addEventListener("dragover",e=>{if(hasFiles(e)){e.preventDefault();drop.style.outline="3px dashed var(--accent)";}});
+  if(canArrange&&drop){drop.addEventListener("dragover",e=>{if(hasFiles(e)){e.preventDefault();drop.style.outline="3px dashed var(--rose)";}});
     drop.addEventListener("dragleave",()=>drop.style.outline="");
     drop.addEventListener("drop",e=>{e.preventDefault();drop.style.outline="";const f=e.dataTransfer.files[0];if(f)attachFile(id,f);});}
   on("fdate","change",e=>{if(e.target.value)patchTile(id,{date:e.target.value});});
   on("fsubj","change",e=>{const v=e.target.value.trim();if(v&&v!==t.subject)patchTile(id,{subject:v});});
+  on("fsubj","keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.target.blur();}});
   on("fclient","change",e=>patchTile(id,{kind:e.target.checked?"client":"feed"}));
   root.querySelectorAll('input[name="fformat"]').forEach(r=>r.addEventListener("change",e=>{if(e.target.checked)patchTile(id,{format:e.target.value});}));
   on("ffolder","change",e=>{const v=e.target.value.trim();if(v&&!/^https?:\/\//i.test(v)){setStatus("Colle un lien complet qui commence par https://",true);return;}patchTile(id,{folder:v||null});});
-  // « Validé » s'enregistre en un clic ; « Modifications » ouvre la remarque.
-  on("rok","change",e=>{if(e.target.checked&&$("rfix"))$("rfix").checked=false;saveReview(id,true);});
+  // « Validé » s'enregistre en un clic (la fiche reste ouverte pour passer au post suivant) ;
+  // « Modifications » ouvre la remarque ; « Enregistrer » enregistre et ferme la fiche.
+  on("rok","change",async e=>{
+    if(e.target.checked&&$("rfix"))$("rfix").checked=false;
+    const res=await saveReview(id);
+    const m=$("rmeta"); if(res&&m&&openId===id){m.textContent="Enregistré ✓";m.className="meta saved";}
+  });
   on("rfix","change",e=>{if(e.target.checked&&$("rok"))$("rok").checked=false;if(e.target.checked&&$("rnote"))$("rnote").focus();});
-  on("rsave","click",()=>saveReview(id,false));
+  on("rsave","click",async()=>{const res=await saveReview(id);if(res){if(openId===id)$("dlg").close();setStatus("Enregistré ✓");}});
   on("rnext","click",()=>{const n=todoList().find(x=>x.id!==id);if(n)openSheet(n.id);});
   on("del","click",()=>{confirmDel=true;fillSheet(id,false);});
   on("delno","click",()=>{confirmDel=false;fillSheet(id,false);});
   on("delyes","click",async()=>{
     $("dlg").close();
-    const keep=tiles; tiles=tiles.filter(x=>x.id!==id); delete reviews[id]; render();
+    const keep=tiles; tiles=tiles.filter(x=>x.id!==id); delete reviews[id]; rerender();
     const res=await write(()=>api("tiles/"+id+"/delete"));
-    if(!res){tiles=keep;render();}
+    if(!res){tiles=keep;rerender();}
   });
 }
 
-/* ---------- réglages ---------- */
+/* ---------- réglages du feed ---------- */
 function applySettings(){
   const c=settings.color||"#2f5d62", r=settings.ratio||"3/4";
   host.style.setProperty("--client",c);
   host.style.setProperty("--ratio",r);
-  $("ccolor").value=c; $("r34").setAttribute("aria-pressed",String(r==="3/4")); $("r11").setAttribute("aria-pressed",String(r==="1/1"));
+  if($("ccolor"))$("ccolor").value=c;
+  if($("r34")){$("r34").setAttribute("aria-pressed",String(r==="3/4")); $("r11").setAttribute("aria-pressed",String(r==="1/1"));}
   $$(".clabel").forEach(x=>x.textContent=clientLabel());
 }
 function saveSetting(patch){
   settings={...settings,...patch}; applySettings();
-  write(()=>api("feeds/"+BOOT.feedId+"/settings",{body:patch})).then(res=>{if(res&&res.settings){settings=res.settings;applySettings();}});
+  write(()=>api("feeds/"+ID+"/settings",{body:patch})).then(res=>{if(res&&res.settings){settings=res.settings;applySettings();}});
 }
-$("r34").onclick=()=>{saveSetting({ratio:"3/4"});};
-$("r11").onclick=()=>{saveSetting({ratio:"1/1"});};
-let colorTimer=null;
-$("ccolor").addEventListener("input",e=>{host.style.setProperty("--client",e.target.value);clearTimeout(colorTimer);colorTimer=setTimeout(()=>saveSetting({color:e.target.value}),600);});
 
-/* ---------- suppression d'un mois ---------- */
-function delInfo(){
-  const m=$("delmonthSel").value, list=tiles.filter(t=>monthOf(t)===m), withMedia=list.filter(t=>t.media).length;
-  $("delmonthInfo").textContent=list.length+" case"+(list.length>1?"s":"")+(withMedia?", dont "+withMedia+" avec visuel":"")+" seront supprimées, avec leurs validations.";
+/* ---------- feed : barre d'outils ---------- */
+function wireFeed(){
+  if(!$("v-feed"))return;
+  $("ownerbar").hidden=!canManage;
+  const vh=$("viewerhint"), touch=matchMedia("(hover: none) and (pointer: coarse)").matches;
+  vh.hidden=false;
+  vh.textContent=canManage?"Glisse une image ou une vidéo sur un post, fais glisser un post pour le déplacer, clique pour ouvrir sa fiche."
+    :touch?"Touchez une publication pour la valider ou laisser une remarque."
+    :canArrange?"Cliquez sur une publication pour la valider ou laisser une remarque. Vous pouvez aussi glisser un visuel sur un post, ou faire glisser un post pour changer l'ordre."
+    :"Cliquez sur une publication pour la valider ou laisser une remarque.";
+  if(!canManage)return;
+  $("r34").onclick=()=>saveSetting({ratio:"3/4"});
+  $("r11").onclick=()=>saveSetting({ratio:"1/1"});
+  let colorTimer=null;
+  $("ccolor").addEventListener("input",e=>{host.style.setProperty("--client",e.target.value);clearTimeout(colorTimer);colorTimer=setTimeout(()=>saveSetting({color:e.target.value}),600);});
+  $("xlsTpl").href=BOOT.template;
+  $("xlsBtn").onclick=()=>$("xlsPicker").click();
+  $("add").onclick=()=>{
+    const first=inMonth(month)[0], [yy,mo]=month.split("-").map(Number);
+    const d=first?dateOf(first.date):new Date(yy,mo-1,1);
+    if(first&&d.getMonth()===mo-1&&d.getDate()<new Date(yy,mo,0).getDate())d.setDate(d.getDate()+1);
+    addPost(isoOf(d),$("add"));
+  };
+  const delInfo=()=>{
+    const m=$("delmonthSel").value, list=tiles.filter(t=>monthOf(t)===m), withMedia=list.filter(t=>t.media).length;
+    $("delmonthInfo").textContent=list.length+" post"+(list.length>1?"s":"")+(withMedia?", dont "+withMedia+" avec visuel,":"")+" ser"+(list.length>1?"ont supprimés":"a supprimé")+" avec les validations.";
+  };
+  $("delmonthBtn").onclick=()=>{
+    const ms=months(); if(!ms.length){setStatus("Aucun mois à supprimer.");return;}
+    $("delmonthSel").innerHTML=[...ms].reverse().map(m=>`<option value="${m}">${esc(monthName(m))}</option>`).join("");
+    delInfo(); $("delmonthPanel").hidden=false; $("delmonthSel").focus();
+  };
+  $("delmonthSel").onchange=delInfo;
+  $("delmonthNo").onclick=()=>{$("delmonthPanel").hidden=true;};
+  $("delmonthYes").onclick=async()=>{
+    const m=$("delmonthSel").value, btn=$("delmonthYes"); btn.disabled=true;
+    setStatus("Suppression de "+monthName(m).toLowerCase()+"…");
+    const res=await write(()=>api("feeds/"+ID+"/delete-month",{body:{month:m}}));
+    btn.disabled=false;
+    if(res){
+      tiles=tiles.filter(t=>monthOf(t)!==m); settings={...settings,months:(settings.months||[]).filter(x=>x!==m)};
+      $("delmonthPanel").hidden=true; rerender(); setStatus(monthName(m)+" supprimé.");
+    }
+  };
 }
-$("delmonthBtn").onclick=()=>{
-  const ms=months(); if(!ms.length){setStatus("Aucun mois à supprimer.");return;}
-  $("delmonthSel").innerHTML=[...ms].reverse().map(m=>`<option value="${m}">${esc(monthName(m))}</option>`).join("");
-  delInfo(); $("delmonthPanel").hidden=false; $("delmonthSel").focus();
-};
-$("delmonthSel").onchange=delInfo;
-$("delmonthNo").onclick=()=>{$("delmonthPanel").hidden=true;};
-$("delmonthYes").onclick=async()=>{
-  const m=$("delmonthSel").value, btn=$("delmonthYes"); btn.disabled=true;
-  setStatus("Suppression de "+monthName(m).toLowerCase()+"…");
-  const res=await write(()=>api("feeds/"+BOOT.feedId+"/delete-month",{body:{month:m}}));
-  btn.disabled=false;
-  if(res){
-    tiles=tiles.filter(t=>monthOf(t)!==m); settings={...settings,months:(settings.months||[]).filter(x=>x!==m)};
-    $("delmonthPanel").hidden=true; render(); setStatus(monthName(m)+" supprimé.");
+
+/* ---------- calendrier ---------- */
+let calMonth=null;
+function defaultCalMonth(){
+  const ms=[...new Set(tiles.map(monthOf).filter(Boolean))].sort();
+  if(!ms.length||ms.includes(thisMonth))return thisMonth;
+  return ms.find(m=>m>thisMonth)||ms[ms.length-1];
+}
+function chipHtml(t){
+  const st=stateOf(t), has=!!thumbUrl(t.media);
+  const cls=t.kind==="client"?"client":st||"";
+  const word=t.kind==="client"?clientLabel():st==="ok"?"✓ Validé":st==="fix"?"✎ À modifier":st==="todo"?"À valider":"Visuel à venir";
+  return `<button class="chip ${cls}" type="button" data-id="${t.id}"${canManage?' draggable="true"':""}>${has?`<img alt="" src="${esc(thumbUrl(t.media))}" loading="lazy" decoding="async">`:'<span class="ni"></span>'}<span class="tx"><b>${esc(t.subject)}</b><small>${esc(word)}${FMT[formatOf(t)]?" · "+FMT[formatOf(t)]:""}</small></span></button>`;
+}
+function renderCal(){
+  if(!$("v-calendrier"))return;
+  if(!calMonth)calMonth=defaultCalMonth();
+  $("calTitle").textContent=monthName(calMonth);
+  const [y,m]=calMonth.split("-").map(Number);
+  const first=new Date(y,m-1,1), last=new Date(y,m,0);
+  const start=new Date(first); start.setDate(1-((first.getDay()+6)%7));
+  const end=new Date(last); end.setDate(last.getDate()+(6-((last.getDay()+6)%7)));
+  const byDay={};
+  feed().forEach(t=>{(byDay[t.date]=byDay[t.date]||[]).push(t);});
+  let h=["lun.","mar.","mer.","jeu.","ven.","sam.","dim."].map(d=>`<div class="wd">${d}</div>`).join("");
+  for(const d=new Date(start);d<=end;d.setDate(d.getDate()+1)){
+    const iso=isoOf(d), out=d.getMonth()!==m-1, list=byDay[iso]||[];
+    h+=`<div class="day${out?" out":""}${iso===todayIso?" today":""}" data-d="${iso}"><span class="num">${d.getDate()}</span>${canManage?`<button class="plus" type="button" data-add="${iso}" aria-label="Ajouter un post le ${esc(longLabel(iso))}">+</button>`:""}${list.map(chipHtml).join("")}</div>`;
   }
-};
+  $("cal").innerHTML=h;
+  const monthPosts=feed().filter(t=>monthOf(t)===calMonth).sort((a,b)=>String(a.date).localeCompare(String(b.date))||a.pos-b.pos);
+  const days=[...new Set(monthPosts.map(t=>t.date))];
+  $("agenda").innerHTML=days.length?days.map(iso=>{const d=dateOf(iso);return `<li><span class="ad">${d.getDate()}<small>${WD[d.getDay()]}</small></span><div class="ac">${monthPosts.filter(t=>t.date===iso).map(chipHtml).join("")}</div></li>`;}).join("")
+    :`<li class="hint" style="display:block;padding:20px 0">Aucun post prévu en ${esc(monthName(calMonth).toLowerCase())}.</li>`;
+  const n=s=>monthPosts.filter(t=>stateOf(t)===s).length;
+  $("calSum").innerHTML=monthPosts.length?`<span><b>${monthPosts.length}</b> post${monthPosts.length>1?"s":""} en ${esc(monthName(calMonth).toLowerCase())}</span>${n("todo")?`<span><b>${n("todo")}</b> à valider</span>`:""}${n("fix")?`<span><b>${n("fix")}</b> à modifier</span>`:""}${n("ok")?`<span><b>${n("ok")}</b> validé${n("ok")>1?"s":""}</span>`:""}`
+    :`<span>Aucun post prévu ce mois-ci.${canManage?" Clique sur le + d'un jour pour en ajouter un.":""}</span>`;
+  $("calAdd").hidden=!canManage;
+  $$("#v-calendrier .chip").forEach(c=>{
+    c.addEventListener("click",()=>openSheet(c.dataset.id));
+    if(canManage){
+      c.addEventListener("dragstart",e=>{calDrag=c.dataset.id;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",c.dataset.id);});
+      c.addEventListener("dragend",()=>{calDrag=null;$$(".day.drop-over").forEach(x=>x.classList.remove("drop-over"));});
+    }
+  });
+  $$("#cal [data-add]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();addPost(b.dataset.add,b);}));
+  if(canManage)$$("#cal .day").forEach(day=>{
+    day.addEventListener("dragover",e=>{if(calDrag){e.preventDefault();e.dataTransfer.dropEffect="move";day.classList.add("drop-over");}});
+    day.addEventListener("dragleave",()=>day.classList.remove("drop-over"));
+    day.addEventListener("drop",e=>{
+      e.preventDefault(); day.classList.remove("drop-over");
+      const id=calDrag; calDrag=null; const t=tiles.find(x=>x.id===id);
+      if(t&&t.date!==day.dataset.d){patchTile(id,{date:day.dataset.d});setStatus("« "+t.subject+" » déplacé au "+longLabel(day.dataset.d)+".");}
+    });
+  });
+}
+let calDrag=null;
+if($("v-calendrier")){
+  $("calPrev").onclick=()=>{calMonth=addMonths(calMonth,-1);renderCal();};
+  $("calNext").onclick=()=>{calMonth=addMonths(calMonth,1);renderCal();};
+  $("calToday").onclick=()=>{calMonth=thisMonth;renderCal();};
+  $("calAdd").onclick=()=>{addPost(calMonth===thisMonth?todayIso:calMonth+"-01",$("calAdd"));};
+}
 
-$("add").onclick=async()=>{
-  const btn=$("add"); btn.disabled=true;
-  const first=inMonth(month)[0], [yy,mo]=month.split("-").map(Number);
-  const d=first?dateOf(first.date):new Date(yy,mo-1,1);
-  if(first&&d.getMonth()===mo-1&&d.getDate()<new Date(yy,mo,0).getDate())d.setDate(d.getDate()+1);
-  const iso=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-  const res=await write(()=>api("feeds/"+BOOT.feedId+"/tiles",{body:{pos:first?first.pos-1:0,date:iso,subject:"Nouvelle publication",kind:"feed"}}));
-  btn.disabled=false;
-  if(res&&res.tile){putTile(res.tile);render();openSheet(res.tile.id);}
-};
+/* ---------- questionnaire ---------- */
+// Réponses modifiées pas encore envoyées (qDirty) et en cours d'envoi (qSending) : elles priment sur celles du serveur.
+let qDirty={}, qSending={}, qTimer=null;
+const qVal=id=>id in qDirty?qDirty[id]:id in qSending?qSending[id]:((quiz&&quiz.answers&&quiz.answers[id])||"");
+function qCount(){
+  let total=0, done=0;
+  (quiz.sections||[]).forEach(s=>s.questions.forEach(q=>{total++;if(String(qVal(q.id)).trim())done++;}));
+  return {total,done};
+}
+function renderQuiz(){
+  const el=$("quiz"); if(!el||!quiz)return;
+  const sub=quiz.status==="submitted", {total,done}=qCount();
+  let h=`<div class="head"><div><p class="eyebrow">pour bien démarrer</p><h2 class="h">Questionnaire de démarrage</h2>
+    <p class="lead">${canManage?"Les réponses du client s'enregistrent au fur et à mesure : tu les vois ici même avant qu'il clique sur « Envoyer ».":"Quelques questions pour bien comprendre votre activité et vos envies. Vos réponses s'enregistrent automatiquement : vous pouvez vous arrêter et reprendre quand vous voulez."}</p></div></div>`;
+  if(sub)h+=canManage?`<div class="banner"><b>Questionnaire envoyé</b>Le ${esc(when(quiz.submittedAt))}${quiz.byName?" par "+esc(quiz.byName):""}.${quiz.updatedAt>quiz.submittedAt+1000?" Dernière modification le "+esc(when(quiz.updatedAt))+".":""}</div>`
+    :`<div class="banner"><b>Merci !</b>Votre questionnaire a bien été envoyé le ${esc(when(quiz.submittedAt))}. Vous pouvez encore compléter vos réponses, puis cliquer sur « Envoyer les modifications ».</div>`;
+  else if(canManage)h+=quiz.updatedAt?`<div class="banner rose"><b>En cours de remplissage</b>Dernière modification le ${esc(when(quiz.updatedAt))}${quiz.byName?" par "+esc(quiz.byName):""}. Pas encore envoyé.</div>`:`<div class="banner rose"><b>Pas encore commencé</b>Le client n'a pas encore répondu.</div>`;
+  (quiz.sections||[]).forEach((s,i)=>{
+    h+=`<section class="qsec">${s.title?`<h3><span class="manu">${i+1}.</span>${esc(s.title)}</h3>`:""}`
+      +s.questions.map(q=>{const v=qVal(q.id);return `<div class="q${String(v).trim()?" done":""}"><label for="q-${q.id}">${esc(q.label)}</label><textarea id="q-${q.id}" data-q="${q.id}" rows="3">${esc(v)}</textarea></div>`;}).join("")+`</section>`;
+  });
+  if(canManage){
+    const known=new Set(); (quiz.sections||[]).forEach(s=>s.questions.forEach(q=>known.add(q.id)));
+    const old=Object.keys(quiz.answers||{}).filter(k=>!known.has(k));
+    if(old.length)h+=`<div class="old"><h3>Réponses à d'anciennes questions</h3><dl>${old.map(k=>`<dt>${esc((quiz.labels||{})[k]||"Question supprimée")}</dt><dd>${esc(quiz.answers[k])}</dd>`).join("")}</dl></div>`;
+  }
+  h+=`<div class="qfoot"><div class="meter"><span class="track" role="progressbar" aria-label="Questions remplies" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" id="qTrack"><i style="width:${total?Math.round(done/total*100):0}%"></i></span><span id="qCount">${done} / ${total} réponses</span></div>
+    <div class="row"><span class="meta" id="qSave"></span><button class="btn" id="qSend" type="button">${canManage?"Enregistrer":sub?"Envoyer les modifications":"Envoyer le questionnaire"}</button></div></div>`;
+  el.innerHTML=h;
+  el.querySelectorAll("textarea[data-q]").forEach(ta=>{
+    grow(ta);
+    ta.addEventListener("input",()=>{
+      qDirty[ta.dataset.q]=ta.value; grow(ta); qProgress(); qSaveState("Enregistrement…");
+      clearTimeout(qTimer); qTimer=setTimeout(()=>flushQuiz(false),1200);
+    });
+    ta.addEventListener("blur",()=>{if(Object.keys(qDirty).length){clearTimeout(qTimer);flushQuiz(false);}});
+  });
+  $("qSend").onclick=async()=>{
+    clearTimeout(qTimer);
+    if(canManage&&!Object.keys(qDirty).length){setStatus("Tout est déjà enregistré.");return;}
+    const b=$("qSend"); b.disabled=true;
+    const res=await flushQuiz(!canManage,false);
+    b.disabled=false;
+    if(res){
+      renderQuiz(); badges();
+      setStatus(canManage?"Réponses enregistrées.":"Merci ! Votre questionnaire a bien été envoyé.");
+      if(!canManage)root.querySelector(".banner")?.scrollIntoView({behavior:reduceMotion()?"auto":"smooth",block:"center"});
+    }
+  };
+}
+function grow(ta){ta.style.height="auto";ta.style.height=Math.max(92,ta.scrollHeight+2)+"px";}
+function qProgress(){
+  if(!$("qTrack"))return;
+  const {total,done}=qCount();
+  $("qTrack").setAttribute("aria-valuenow",done); $("qTrack").firstElementChild.style.width=(total?Math.round(done/total*100):0)+"%";
+  $("qCount").textContent=done+" / "+total+" réponses";
+  $$(".q").forEach(q=>{const ta=q.querySelector("textarea");q.classList.toggle("done",!!(ta&&ta.value.trim()));});
+}
+function qSaveState(t,ok){const s=$("qSave");if(s){s.textContent=t;s.className="meta"+(ok?" saved":"");}}
+function flushQuiz(submit,leaving){
+  if(!quiz)return Promise.resolve(null);
+  const answers=qDirty;
+  if(!Object.keys(answers).length&&!submit)return Promise.resolve(null);
+  qDirty={};
+  const body={answers}; if(submit)body.submit=true;
+  if(leaving){
+    // Copie locale au cas où la page suivante se charge avant la fin de l'envoi.
+    try{sessionStorage.setItem("fc-q-"+ID,JSON.stringify(answers));}catch(e){}
+    api("feeds/"+ID+"/questionnaire",{body,keepalive:true}).catch(()=>{});
+    return Promise.resolve(null);
+  }
+  Object.assign(qSending,answers);
+  return write(()=>api("feeds/"+ID+"/questionnaire",{body})).then(res=>{
+    Object.keys(answers).forEach(k=>{if(qSending[k]===answers[k])delete qSending[k];});
+    if(res&&res.questionnaire){quiz=res.questionnaire; qSaveState("Enregistré ✓",true); badges();}
+    else{qDirty={...answers,...qDirty}; qSaveState("Non enregistré : nouvel essai dans un instant."); clearTimeout(qTimer); qTimer=setTimeout(()=>flushQuiz(false),5000);}
+    qProgress();
+    return res;
+  });
+}
+
+/* ---------- stratégie ---------- */
+let stratKey="", delArmed=null;
+function renderStrat(force){
+  const el=$("strat"); if(!el)return;
+  const key=JSON.stringify(docs.map(d=>[d.id,d.title]))+"|"+delArmed;
+  if(!force&&key===stratKey)return;
+  stratKey=key;
+  const cur=docs[0], max=BOOT.maxUpload?sizeOf(BOOT.maxUpload):"";
+  let h=`<div class="head"><div><p class="eyebrow">notre feuille de route</p><h2 class="h">${cur?esc(cur.title):"Stratégie"}</h2>${cur?`<p class="lead">Mise à jour le ${esc(dayLong(cur.at))}</p>`:""}</div>
+    ${cur?`<div class="tools"><a class="btn" href="${esc(cur.url)}" target="_blank" rel="noopener">Ouvrir en grand</a><a class="btn ghost" href="${esc(cur.url)}" download>Télécharger</a></div>`:""}</div>`;
+  if(canManage)h+=`<button class="drop" id="pdfDrop" type="button"><b>${cur?"Déposer une nouvelle version":"Déposer la stratégie"}</b><span>Un fichier PDF : glisse-le ici ou clique pour le choisir${max?" ("+max+" maximum)":""}. Le client le voit aussitôt.</span></button>`;
+  if(cur)h+=`<iframe class="pdf" src="${esc(cur.url)}#view=FitH" title="${esc(cur.title)}" loading="lazy"></iframe>`;
+  else if(canManage)h+=`<p class="hint">Conseil : exporte la stratégie en PDF depuis Canva (Partager → Télécharger → PDF standard) ou Google Docs (Fichier → Télécharger → PDF). Le client la lit directement ici, sur ordinateur comme sur téléphone.</p>`;
+  else h+=`<div class="empty"><p class="manu">bientôt ici !</p><p>Votre stratégie sera déposée ici dès qu'elle sera prête. Vous pourrez la lire en ligne et la télécharger.</p></div>`;
+  const list=canManage?docs:docs.slice(1);
+  if(list.length)h+=`<div class="doclist"><h3>${canManage?"Documents déposés":"Versions précédentes"}</h3><ul style="list-style:none;margin:0;padding:0">${list.map(d=>`<li>
+    <span class="tt">${canManage?`<input type="text" value="${esc(d.title)}" data-ren="${d.id}" aria-label="Titre du document">`:`<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a>`}</span>
+    <span class="meta">${esc(dayLong(d.at))}${d.size?" · "+sizeOf(d.size):""}</span>
+    <a class="linkbtn" href="${esc(d.url)}" target="_blank" rel="noopener">Ouvrir</a>
+    ${canManage?`<button class="linkbtn" type="button" data-del="${d.id}">${delArmed===d.id?"Confirmer la suppression":"Supprimer"}</button>`:""}</li>`).join("")}</ul></div>`;
+  el.innerHTML=h;
+  const drop=$("pdfDrop");
+  if(drop){
+    drop.onclick=()=>$("pdfPicker").click();
+    drop.addEventListener("dragover",e=>{if(hasFiles(e)){e.preventDefault();drop.classList.add("over");}});
+    drop.addEventListener("dragleave",()=>drop.classList.remove("over"));
+    drop.addEventListener("drop",e=>{e.preventDefault();drop.classList.remove("over");const f=e.dataTransfer.files[0];if(f)uploadPdf(f);});
+  }
+  el.querySelectorAll("[data-ren]").forEach(inp=>{
+    inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();inp.blur();}});
+    inp.addEventListener("change",async()=>{
+      const v=inp.value.trim(); if(!v)return;
+      const res=await write(()=>api("feeds/"+ID+"/docs/"+inp.dataset.ren,{body:{title:v}}));
+      if(res&&res.docs){docs=res.docs;renderStrat(true);setStatus("Titre enregistré.");}
+    });
+  });
+  el.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",async()=>{
+    const id=+b.dataset.del;
+    if(delArmed!==id){delArmed=id;renderStrat(true);return;}
+    delArmed=null;
+    const res=await write(()=>api("feeds/"+ID+"/docs/"+id,{body:{delete:true}}));
+    if(res&&res.docs){docs=res.docs;setStatus("Document supprimé.");}
+    renderStrat(true);
+  }));
+}
+async function uploadPdf(file){
+  if(!/pdf$/i.test(file.type)&&!/\.pdf$/i.test(file.name)){setStatus("Choisis un fichier PDF.",true);return;}
+  if(BOOT.maxUpload&&file.size>BOOT.maxUpload){setStatus("Ce PDF fait "+sizeOf(file.size)+" : ton hébergement accepte "+sizeOf(BOOT.maxUpload)+" au maximum. Exporte-le en qualité « écran » pour l'alléger.",true);return;}
+  setStatus("Envoi du PDF…");
+  const drop=$("pdfDrop"); if(drop)drop.disabled=true;
+  const form=new FormData(); form.append("file",file,file.name); form.append("title",file.name.replace(/\.pdf$/i,"").replace(/[-_]+/g," ").trim());
+  const res=await write(()=>api("feeds/"+ID+"/docs",{form}));
+  if(drop)drop.disabled=false;
+  if(res&&res.docs){docs=res.docs;renderStrat(true);setStatus("Stratégie en ligne ✓ Le client la voit dès maintenant.");}
+}
+$("pdfPicker").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)uploadPdf(f);});
+
+/* ---------- statistiques ---------- */
+const M=BOOT.metrics||{}, MK=Object.keys(M);
+const nf=new Intl.NumberFormat("fr-FR",{maximumFractionDigits:1});
+const nfc=new Intl.NumberFormat("fr-FR",{notation:"compact",maximumFractionDigits:1});
+// Espace insécable classique plutôt que l'espace fine (absente de certaines polices).
+const fr=s=>s.replace(/\u202f/g,"\u00a0");
+const num=v=>fr(Math.abs(v)>=100000?nfc.format(v):nf.format(v));
+const axisNum=v=>fr(Math.abs(v)>=10000?nfc.format(v):nf.format(v));
+const full=v=>fr(nf.format(v));
+const hasStat=(k,m)=>!!stats[k]&&typeof stats[k][m]==="number";
+let statMetric=null, statTable=false, panelOpen=null, statMonth=null;
+function renderStats(){
+  const el=$("stats"); if(!el)return;
+  const keys=Object.keys(stats).sort();
+  const withData=keys.filter(k=>MK.some(m=>hasStat(k,m)));
+  const last=withData[withData.length-1], prev=withData[withData.length-2];
+  const present=MK.filter(m=>withData.some(k=>hasStat(k,m)));
+  if(!statMetric||!present.includes(statMetric))statMetric=present.includes("followers")?"followers":present[0]||null;
+  if(panelOpen===null)panelOpen=canManage&&!withData.length;
+  let h=`<div class="head"><div><p class="eyebrow">vos résultats</p><h2 class="h">Statistiques</h2>${last?`<p class="lead">Vos chiffres Instagram de ${esc(monthName(last).toLowerCase())}${prev?", comparés à "+esc(monthName(prev).toLowerCase()):""}.</p>`:""}</div></div>`;
+  if(canManage)h+=statsForm();
+  if(!last){
+    h+=canManage?'<p class="hint">Saisis les chiffres d\'un mois ci-dessus : ils apparaîtront ici, avec leur évolution, côté client.</p>'
+      :'<div class="empty"><p class="manu">bientôt ici !</p><p>Vos statistiques mensuelles apparaîtront ici : abonnés, comptes touchés, interactions… avec leur évolution mois après mois.</p></div>';
+    el.innerHTML=h; wireStatsForm(); return;
+  }
+  h+='<div class="kpis">'+MK.filter(m=>hasStat(last,m)).map(m=>{
+    const v=stats[last][m], p=prev&&hasStat(prev,m)?stats[prev][m]:null;
+    let d='<span class="d">Premier mois</span>';
+    if(p!==null){
+      if(p===0)d=`<span class="d${v>0?" up":""}">${v>0?"▲ ":""}vs 0 en ${esc(MONTHS_FULL[+prev.slice(5)-1])}</span>`;
+      else{const pct=(v-p)/p*100, r=Math.round(pct);
+        d=Math.abs(pct)<0.5?`<span class="d">= stable vs ${esc(MONTHS_FULL[+prev.slice(5)-1])}</span>`
+          :`<span class="d ${pct>0?"up":"down"}">${pct>0?"▲ +":"▼ −"}${Math.abs(r)||"<1"} % vs ${esc(MONTHS_FULL[+prev.slice(5)-1])}</span>`;}
+    }
+    return `<div class="kpi"><span class="v">${esc(num(v))}</span><span class="l">${esc(M[m].toLowerCase())}</span>${d}${spark(withData.filter(k=>hasStat(k,m)).slice(-12).map(k=>stats[k][m]))}</div>`;
+  }).join("")+'</div>';
+  if(stats[last].note)h+=`<div class="note"><p class="eyebrow" style="margin:0">le mot de l'agence</p><p>${esc(stats[last].note)}</p></div>`;
+  h+=`<div class="chartcard"><div class="mseg" role="group" aria-label="Indicateur affiché">${present.map(m=>`<button type="button" data-m="${m}" aria-pressed="${m===statMetric}">${esc(M[m])}</button>`).join("")}</div>
+    <h3 id="chartTitle"></h3><p class="sub" id="chartSub"></p><div class="chart" id="chart" tabindex="0"></div>
+    <div class="row" style="margin-top:8px"><button class="linkbtn" id="tblBtn" type="button" aria-expanded="${statTable}">${statTable?"Masquer le tableau":"Voir le tableau des chiffres"}</button></div>
+    ${statTable?statsTable(withData,present):""}</div>`;
+  el.innerHTML=h;
+  el.querySelectorAll(".mseg [data-m]").forEach(b=>b.onclick=()=>{statMetric=b.dataset.m;el.querySelectorAll(".mseg [data-m]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));drawChart();});
+  $("tblBtn").onclick=()=>{statTable=!statTable;renderStats();};
+  wireStatsForm(); drawChart();
+}
+function spark(vals){
+  if(vals.length<2)return"";
+  const lo=Math.min(...vals), hi=Math.max(...vals), W=200, H=30, x=i=>2+i*(W-8)/(vals.length-1), y=v=>hi===lo?H/2:H-4-(v-lo)/(hi-lo)*(H-8);
+  const d=vals.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1)).join(" ");
+  const lx=x(vals.length-1), ly=y(vals[vals.length-1]);
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><path d="${d}" style="fill:none;stroke:rgba(255,235,205,.38);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round"/><circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.5" style="fill:var(--chart);stroke:var(--bg);stroke-width:2"/></svg>`;
+}
+function statsTable(keys,present){
+  return `<div class="tablewrap"><table class="data"><thead><tr><th>Mois</th>${present.map(m=>`<th class="num">${esc(M[m])}</th>`).join("")}</tr></thead><tbody>${[...keys].reverse().map(k=>`<tr><td>${esc(monthName(k))}</td>${present.map(m=>`<td class="num">${hasStat(k,m)?esc(full(stats[k][m])):"—"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+function niceTicks(lo,hi,n){
+  if(hi<=lo){hi=lo+1;}
+  const raw=(hi-lo)/n, p=Math.pow(10,Math.floor(Math.log10(raw))), f=raw/p;
+  const step=(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p;
+  const a=Math.floor(lo/step)*step, b=Math.ceil(hi/step)*step, out=[];
+  for(let v=a;v<=b+step/2;v+=step)out.push(+v.toFixed(10));
+  return out;
+}
+function drawChart(){
+  const box=$("chart"); if(!box||!statMetric)return;
+  const m=statMetric, keys=Object.keys(stats).sort().filter(k=>hasStat(k,m));
+  const pts=keys.map(k=>{const [y,mm]=k.split("-").map(Number);return {k,v:stats[k][m],i:y*12+mm-1};});
+  $("chartTitle").textContent=M[m];
+  $("chartSub").textContent=pts.length>1?"Évolution mois par mois, de "+monthName(pts[0].k).toLowerCase()+" à "+monthName(pts[pts.length-1].k).toLowerCase()+".":"La courbe apparaîtra dès le deuxième mois.";
+  if(pts.length<2){box.innerHTML="";box.removeAttribute("aria-label");return;}
+  const W=Math.max(300,box.clientWidth||640), H=W<520?220:260, L=54, R=74, T=16, B=30;
+  const vals=pts.map(p=>p.v), vmin=Math.min(...vals), vmax=Math.max(...vals);
+  const zero=vmin>=0&&(vmax-vmin)>vmax*0.5;
+  let lo=zero?0:vmin-(vmax-vmin||Math.abs(vmax)||1)*0.15; if(vmin>=0&&lo<0)lo=0;
+  const ticks=niceTicks(lo,vmax,4), y0=ticks[0], y1=ticks[ticks.length-1];
+  const i0=pts[0].i, i1=pts[pts.length-1].i;
+  const X=i=>L+(i-i0)/(i1-i0||1)*(W-L-R), Y=v=>T+(1-(v-y0)/(y1-y0||1))*(H-T-B);
+  const line=pts.map((p,j)=>(j?"L":"M")+X(p.i).toFixed(1)+" "+Y(p.v).toFixed(1)).join(" ");
+  const area=y0===0?line+` L${X(i1).toFixed(1)} ${Y(0).toFixed(1)} L${X(i0).toFixed(1)} ${Y(0).toFixed(1)} Z`:"";
+  const every=pts.length>8&&W<560?2:1;
+  const xl=pts.map((p,j)=>{
+    if(j%every&&j!==pts.length-1)return"";
+    const mm=p.i%12, yy=Math.floor(p.i/12), lab=MONTHS[mm]+(mm===0||j===0?" "+String(yy).slice(2):"");
+    return `<text x="${X(p.i).toFixed(1)}" y="${H-8}" text-anchor="middle">${esc(lab)}</text>`;
+  }).join("");
+  const grid=ticks.map(t=>`<line x1="${L}" x2="${W-R}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}" style="stroke:rgba(255,235,205,.13);stroke-width:1" shape-rendering="crispEdges"/><text x="${L-8}" y="${Y(t).toFixed(1)}" text-anchor="end" dominant-baseline="middle">${esc(axisNum(t))}</text>`).join("");
+  const lp=pts[pts.length-1];
+  box.setAttribute("aria-label",M[m]+" : "+pts.map(p=>monthName(p.k)+" "+full(p.v)).join(", ")+". Flèches gauche et droite pour parcourir les mois.");
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${grid}${xl}
+    ${area?`<path d="${area}" style="fill:var(--chart);opacity:.1"/>`:""}
+    <path d="${line}" style="fill:none;stroke:var(--chart);stroke-width:2;stroke-linejoin:round;stroke-linecap:round"/>
+    <circle cx="${X(lp.i).toFixed(1)}" cy="${Y(lp.v).toFixed(1)}" r="4" style="fill:var(--chart);stroke:var(--surface);stroke-width:2"/>
+    <text class="end" x="${(X(lp.i)+10).toFixed(1)}" y="${Y(lp.v).toFixed(1)}" dominant-baseline="middle">${esc(num(lp.v))}</text>
+    <line id="xh" y1="${T}" y2="${H-B}" style="stroke:rgba(255,235,205,.45);stroke-width:1;display:none"/>
+    <circle id="xd" r="5" style="fill:var(--chart);stroke:var(--surface);stroke-width:2;display:none"/>
+    <rect id="hit" x="${L-12}" y="0" width="${W-L-R+24}" height="${H}" style="fill:transparent"/></svg><div class="tip" id="tip" hidden></div>`;
+  let sel=-1;
+  const showAt=j=>{
+    sel=j; const p=pts[j], x=X(p.i), y=Y(p.v), xh=$("xh"), xd=$("xd"), tip=$("tip");
+    xh.setAttribute("x1",x);xh.setAttribute("x2",x);xh.style.display="";
+    xd.setAttribute("cx",x);xd.setAttribute("cy",y);xd.style.display="";
+    tip.replaceChildren();
+    const b=document.createElement("b"); b.textContent=full(p.v);
+    const k=document.createElement("span"); k.className="k"; k.textContent=M[m];
+    const mo=document.createElement("span"); mo.textContent=monthName(p.k);
+    tip.append(b,k,mo); tip.hidden=false;
+    const sc=box.clientWidth/W, tw=tip.offsetWidth, px=x*sc;
+    tip.style.left=(px+14+tw>box.clientWidth?px-14-tw:px+14)+"px";
+    tip.style.top=Math.max(0,y*sc-tip.offsetHeight/2)+"px";
+  };
+  const hide=()=>{sel=-1;$("xh").style.display="none";$("xd").style.display="none";$("tip").hidden=true;};
+  const nearest=cx=>{let best=0,bd=Infinity;pts.forEach((p,j)=>{const d=Math.abs(X(p.i)-cx);if(d<bd){bd=d;best=j;}});return best;};
+  const hit=$("hit");
+  hit.addEventListener("pointermove",e=>{const r=box.querySelector("svg").getBoundingClientRect();showAt(nearest((e.clientX-r.left)/r.width*W));});
+  hit.addEventListener("pointerleave",hide);
+  box.onkeydown=e=>{
+    if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();showAt(Math.max(0,Math.min(pts.length-1,(sel<0?pts.length-1:sel+(e.key==="ArrowRight"?1:-1)))));}
+    else if(e.key==="Escape")hide();
+  };
+  box.onfocus=()=>showAt(pts.length-1);
+  box.onblur=hide;
+}
+let resizeT=null;
+window.addEventListener("resize",()=>{clearTimeout(resizeT);resizeT=setTimeout(()=>{if(current==="stats")drawChart();},150);});
+function statsForm(){
+  if(!statMonth)statMonth=addMonths(thisMonth,-1);
+  const cur=stats[statMonth]||{};
+  return `<details class="panel" id="statPanel"${panelOpen?" open":""}><summary>Saisir les chiffres d'un mois</summary><div class="in">
+    <div class="row"><div class="field" style="flex:0 0 200px"><label for="sMonth">Mois</label><input id="sMonth" type="month" value="${statMonth}"></div>
+      <p class="hint" style="flex:1 1 260px">Relève les chiffres dans Instagram (Tableau de bord professionnel → Statistiques) ou Meta Business Suite, sur le mois complet.</p></div>
+    <div class="mgrid">${MK.map(m=>`<div class="field"><label for="s-${m}">${esc(M[m])}</label><input id="s-${m}" data-metric="${m}" type="text" inputmode="decimal" placeholder="—" value="${typeof cur[m]==="number"?esc(String(cur[m]).replace(".",",")):""}"></div>`).join("")}</div>
+    <div class="field"><label for="sNote">Le mot de l'agence (visible par le client)</label><textarea id="sNote" placeholder="Ce qu'on retient du mois : le post qui a le mieux marché, ce qu'on ajuste le mois prochain…">${esc(cur.note||"")}</textarea></div>
+    <div class="row"><button class="btn" id="sSave" type="button">Enregistrer le mois</button>${stats[statMonth]?'<button class="btn danger sm" id="sDel" type="button">Supprimer ce mois</button>':""}<span class="meta" id="sMeta"></span></div>
+  </div></details>`;
+}
+function wireStatsForm(){
+  const p=$("statPanel"); if(!p)return;
+  p.addEventListener("toggle",()=>{panelOpen=p.open;});
+  $("sMonth").addEventListener("change",e=>{if(/^\d{4}-\d{2}$/.test(e.target.value)){statMonth=e.target.value;renderStats();$("sMonth")?.focus();}});
+  $("sSave").onclick=async()=>{
+    const values={}; let bad=false;
+    $$("#statPanel [data-metric]").forEach(i=>{
+      const v=i.value.replace(/[\s  ]/g,"").replace(",",".");
+      if(v==="")return; if(!/^-?\d+(\.\d+)?$/.test(v)){bad=true;i.style.borderColor="var(--rose)";return;}
+      i.style.borderColor=""; values[i.dataset.metric]=v;
+    });
+    if(bad){$("sMeta").textContent="Un chiffre n'est pas lisible : utilise seulement des nombres (ex. 1 250 ou 3,5).";return;}
+    $("sSave").disabled=true;
+    const res=await write(()=>api("feeds/"+ID+"/stats",{body:{month:statMonth,values,note:$("sNote").value}}));
+    if(res&&res.stats){stats=obj(res.stats);renderStats();setStatus(monthName(statMonth)+" enregistré.");}
+    else if($("sSave"))$("sSave").disabled=false;
+  };
+  const del=$("sDel");
+  if(del)del.onclick=async()=>{
+    if(del.dataset.armed!=="1"){del.dataset.armed="1";del.textContent="Confirmer la suppression";return;}
+    const res=await write(()=>api("feeds/"+ID+"/stats",{body:{month:statMonth,delete:true}}));
+    if(res&&res.stats){stats=obj(res.stats);renderStats();setStatus(monthName(statMonth)+" supprimé.");}
+  };
+}
+
+/* ---------- import Excel / CSV ---------- */
+const norm=s=>String(s??"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+async function readZip(buf){
+  const u8=new Uint8Array(buf), dv=new DataView(buf), dec=new TextDecoder();
+  let eocd=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-65557);i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}}
+  if(eocd<0)throw new Error("notzip");
+  const n=dv.getUint16(eocd+10,true); let p=dv.getUint32(eocd+16,true);
+  const files={};
+  for(let k=0;k<n&&p+46<=u8.length;k++){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true), nl=dv.getUint16(p+28,true), el=dv.getUint16(p+30,true), cl=dv.getUint16(p+32,true), off=dv.getUint32(p+42,true);
+    files[dec.decode(u8.subarray(p+46,p+46+nl))]={method,csize,off};
+    p+=46+nl+el+cl;
+  }
+  return async name=>{
+    const f=files[name]; if(!f)return null;
+    const start=f.off+30+dv.getUint16(f.off+26,true)+dv.getUint16(f.off+28,true), data=u8.subarray(start,start+f.csize);
+    if(f.method===0)return dec.decode(data);
+    if(f.method!==8)throw new Error("notzip");
+    if(typeof DecompressionStream==="undefined")throw new Error("nodecomp");
+    return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+  };
+}
+const colIndex=ref=>{const m=/^([A-Z]+)/.exec(ref||"");if(!m)return -1;let n=0;for(const c of m[1])n=n*26+c.charCodeAt(0)-64;return n-1;};
+async function parseXlsx(buf){
+  const read=await readZip(buf), P=new DOMParser(), X=s=>P.parseFromString(s||"<x/>","application/xml");
+  const wbx=await read("xl/workbook.xml"); if(!wbx)throw new Error("notxlsx");
+  const wb=X(wbx), sheet=wb.getElementsByTagNameNS("*","sheet")[0]; if(!sheet)throw new Error("notxlsx");
+  const pr=wb.getElementsByTagNameNS("*","workbookPr")[0], d1904=!!pr&&/^(1|true)$/.test(pr.getAttribute("date1904")||"");
+  const rid=sheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id")||sheet.getAttribute("r:id");
+  let target="worksheets/sheet1.xml";
+  const rels=await read("xl/_rels/workbook.xml.rels");
+  if(rels)for(const r of X(rels).getElementsByTagNameNS("*","Relationship"))if(r.getAttribute("Id")===rid)target=r.getAttribute("Target")||target;
+  const path=target.startsWith("/")?target.slice(1):"xl/"+target.replace(/^\.\//,"");
+  const shared=[], ss=await read("xl/sharedStrings.xml");
+  if(ss)for(const si of X(ss).getElementsByTagNameNS("*","si")){let t="";for(const n of si.getElementsByTagNameNS("*","t"))if(n.parentNode.localName!=="rPh")t+=n.textContent;shared.push(t);}
+  const sh=X(await read(path)), rows=[];
+  for(const row of sh.getElementsByTagNameNS("*","row")){
+    const r=[];
+    for(const c of row.getElementsByTagNameNS("*","c")){
+      let col=colIndex(c.getAttribute("r")); if(col<0)col=r.length;
+      const t=c.getAttribute("t"), v=c.getElementsByTagNameNS("*","v")[0];
+      let val=null;
+      if(t==="s")val=v?(shared[+v.textContent]??""):"";
+      else if(t==="inlineStr")val=[...c.getElementsByTagNameNS("*","t")].map(n=>n.textContent).join("");
+      else if(t==="str"||t==="e")val=v?v.textContent:"";
+      else if(t==="b")val=!!v&&v.textContent==="1";
+      else if(v){const x=parseFloat(v.textContent);val=isNaN(x)?v.textContent:x;}
+      r[col]=val;
+    }
+    rows[(parseInt(row.getAttribute("r"),10)||rows.length+1)-1]=r;
+  }
+  return {rows:Array.from(rows,r=>r||[]),d1904};
+}
+function parseCsv(text){
+  text=text.replace(/^﻿/,"");
+  const first=text.split(/\r?\n/,1)[0]||"", cnt=ch=>first.split(ch).length-1;
+  const d=[";","\t",","].sort((a,b)=>cnt(b)-cnt(a))[0];
+  const rows=[]; let row=[], f="", q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
+    else if(c==='"')q=true;
+    else if(c===d){row.push(f);f="";}
+    else if(c==="\n"||c==="\r"){if(c==="\r"&&text[i+1]==="\n")i++;row.push(f);rows.push(row);row=[];f="";}
+    else f+=c;
+  }
+  if(f!==""||row.length){row.push(f);rows.push(row);}
+  return rows;
+}
+const MONTH_WORDS=[["janv",1],["jan",1],["fevr",2],["fev",2],["feb",2],["mars",3],["mar",3],["avr",4],["apr",4],["mai",5],["may",5],["juin",6],["jun",6],["juil",7],["jul",7],["aout",8],["aug",8],["sept",9],["sep",9],["oct",10],["nov",11],["dec",12]];
+function mkDate(y,m,d){
+  if(!(m>=1&&m<=12&&d>=1&&d<=31))return null;
+  if(y==null){ // année absente : la plus proche à venir
+    y=now.getFullYear();
+    if(new Date(y,m-1,d)<new Date(now.getFullYear(),now.getMonth(),now.getDate()-60))y++;
+  }else if(y<100)y+=2000;
+  const dt=new Date(y,m-1,d);
+  return dt.getMonth()===m-1?isoOf(dt):null;
+}
+function parseDate(v,d1904){
+  if(typeof v==="number"){
+    if(v>20000&&v<80000){const dt=new Date(Date.UTC(1899,11,30)+Math.round((v+(d1904?1462:0))*86400000));return dt.getUTCFullYear()+"-"+pad(dt.getUTCMonth()+1)+"-"+pad(dt.getUTCDate());}
+    return null;
+  }
+  const s=norm(v); if(!s)return null;
+  let m;
+  if((m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s)))return mkDate(+m[1],+m[2],+m[3]);
+  if((m=/^(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2,4}))?\b/.exec(s)))return mkDate(m[3]?+m[3]:null,+m[2],+m[1]);
+  if((m=/(\d{1,2})(?:er)?\s+([a-z]+)\.?(?:\s+(\d{4}))?/.exec(s))){const w=MONTH_WORDS.find(([k])=>m[2].startsWith(k));if(w)return mkDate(m[3]?+m[3]:null,w[1],+m[1]);}
+  return null;
+}
+function mapFormat(v){const n=norm(v);if(!n)return null;if(/car+ou?s+el|carousel|slide/.test(n))return"carousel";if(/reel|video|tiktok/.test(n))return"reel";if(/simple|single|image|photo|post|statique|visuel/.test(n))return"single";return null;}
+const isYes=v=>v===true||v===1||/^(oui|yes|x|1|vrai|true|client)/.test(norm(v));
+const RX={date:/date|^jour|^quand/,client:/gere|client/,folder:/lien|url|drive|dossier|link/,format:/format|type/,subject:/titre|sujet|theme|post|publication|contenu|idee|accroche|description|texte/};
+function findColumns(rows){
+  for(let i=0;i<Math.min(rows.length,15);i++){
+    const map={};
+    (rows[i]||[]).forEach((c,j)=>{
+      if(typeof c!=="string")return; const n=norm(c); if(!n)return;
+      for(const k of ["date","client","folder","format","subject"])if(map[k]==null&&RX[k].test(n)){map[k]=j;break;}
+    });
+    if(map.date!=null&&map.subject!=null)return {start:i+1,map};
+  }
+  // Pas d'en-tête reconnu : la colonne la plus remplie de dates, puis la colonne de texte la plus fournie.
+  const sample=rows.slice(0,40), width=Math.max(0,...sample.map(r=>r.length));
+  let best=-1,bc=0;
+  for(let j=0;j<width;j++){const c=sample.filter(r=>parseDate(r[j])).length;if(c>bc){bc=c;best=j;}}
+  if(best<0)return null;
+  let sub=-1,sc=0;
+  for(let j=0;j<width;j++){if(j===best)continue;const c=sample.reduce((a,r)=>a+(typeof r[j]==="string"&&r[j].trim().length>2&&!parseDate(r[j])?r[j].length:0),0);if(c>sc){sc=c;sub=j;}}
+  return sub<0?null:{start:0,map:{date:best,subject:sub}};
+}
+let impRows=[];
+async function importFile(file){
+  let parsed;
+  try{
+    const buf=await file.arrayBuffer();
+    if(/\.(csv|txt)$/i.test(file.name)||/text\/csv/.test(file.type)){
+      let text; try{text=new TextDecoder("utf-8",{fatal:true}).decode(buf);}catch(e){text=new TextDecoder("windows-1252").decode(buf);}
+      parsed={rows:parseCsv(text),d1904:false};
+    }else parsed=await parseXlsx(buf);
+  }catch(e){
+    setStatus(e&&e.message==="nodecomp"?"Ce navigateur ne sait pas lire les fichiers Excel : mets-le à jour, ou enregistre le fichier en CSV (Fichier → Enregistrer sous → CSV).":"Ce fichier n'a pas pu être lu. Utilise un classeur Excel .xlsx (Fichier → Enregistrer sous → Classeur Excel) ou un CSV.",true);
+    return;
+  }
+  const cols=findColumns(parsed.rows);
+  const existing=new Set(tiles.map(t=>t.date+"|"+norm(t.subject)));
+  const seenKeys=new Set(), bad=[];
+  impRows=[];
+  if(cols){
+    const {map,start}=cols;
+    parsed.rows.slice(start).forEach((r,k)=>{
+      if(!r.some(c=>c!==null&&c!==undefined&&String(c).trim()!==""))return;
+      const date=parseDate(r[map.date],parsed.d1904), subject=String(r[map.subject]??"").trim().replace(/\s+/g," ");
+      if(!date||!subject){bad.push(start+k+1);return;}
+      const key=date+"|"+norm(subject), dup=existing.has(key)||seenKeys.has(key); seenKeys.add(key);
+      const folder=map.folder!=null?String(r[map.folder]??"").trim():"";
+      impRows.push({date,subject,format:map.format!=null?mapFormat(r[map.format]):null,folder:/^https?:\/\//i.test(folder)?folder:"",kind:map.client!=null&&isYes(r[map.client])?"client":"feed",dup});
+    });
+  }
+  impRows.sort((a,b)=>a.date.localeCompare(b.date));
+  const fresh=impRows.filter(r=>!r.dup), ms=[...new Set(fresh.map(r=>r.date.slice(0,7)))].sort();
+  let h=`<h2 id="impTitle">Importer des posts</h2>`;
+  if(!cols||!impRows.length){
+    h+=`<p>Aucun post trouvé dans « ${esc(file.name)} ». Le fichier doit avoir une colonne <b>Date</b> et une colonne <b>Titre du post</b>.</p><p><a class="linkbtn" href="${esc(BOOT.template)}" download>Télécharger le modèle Excel</a></p><div class="row"><button class="btn ghost" type="button" id="impCancel">Fermer</button></div>`;
+  }else{
+    h+=`<p class="lead" style="margin:0">« ${esc(file.name)} » : <b>${fresh.length} post${fresh.length>1?"s":""}</b> à ajouter${ms.length?" sur "+ms.map(m=>esc(monthName(m).toLowerCase())).join(", "):""}.</p>`;
+    const dups=impRows.length-fresh.length;
+    if(dups)h+=`<p class="meta" style="margin:0">${dups} doublon${dups>1?"s":""} ignoré${dups>1?"s":""}, barré${dups>1?"s":""} ci-dessous : même date et même titre qu'un post déjà dans l'espace ou qu'une autre ligne du fichier.</p>`;
+    if(bad.length)h+=`<p class="warn">${bad.length} ligne${bad.length>1?"s":""} ignorée${bad.length>1?"s":""} : date ou titre manquant ou illisible (ligne${bad.length>1?"s":""} ${bad.slice(0,8).join(", ")}${bad.length>8?"…":""}).</p>`;
+    h+=`<div class="tbl"><table class="data"><thead><tr><th>Date</th><th>Titre du post</th><th>Format</th><th>Lien</th><th>Client</th></tr></thead><tbody>${impRows.slice(0,300).map(r=>`<tr${r.dup?' class="dup"':""}><td>${esc(label(r.date))}</td><td>${esc(r.subject)}</td><td>${esc(FMT[r.format]||"")}</td><td>${r.folder?"✓":""}</td><td>${r.kind==="client"?"oui":""}</td></tr>`).join("")}</tbody></table></div>
+      ${impRows.length>300?`<p class="meta" style="margin:0">… et ${impRows.length-300} autres lignes.</p>`:""}
+      <div class="row">${fresh.length?`<button class="btn" type="button" id="impGo">Importer ${fresh.length} post${fresh.length>1?"s":""}</button><button class="btn ghost" type="button" id="impCancel">Annuler</button>`:`<span>Tous les posts de ce fichier sont déjà dans l'espace.</span><button class="btn ghost" type="button" id="impCancel">Fermer</button>`}<span class="meta" id="impMsg"></span></div>`;
+  }
+  $("imp").innerHTML=h;
+  $("impCancel").onclick=()=>$("impDlg").close();
+  const go=$("impGo"); if(go)go.onclick=()=>runImport(fresh);
+  if(!$("impDlg").open)$("impDlg").showModal();
+}
+async function runImport(rows){
+  const go=$("impGo"); go.disabled=true; $("impCancel").disabled=true;
+  let created=0, dupes=0, skipped=0, firstMonth=null;
+  for(let i=0;i<rows.length;i+=200){
+    $("impMsg").textContent="Import en cours… "+Math.min(i+200,rows.length)+" / "+rows.length;
+    const chunk=rows.slice(i,i+200).map(({date,subject,format,folder,kind})=>({date,subject,format,folder,kind}));
+    const res=await write(()=>api("feeds/"+ID+"/tiles/bulk",{body:{rows:chunk}}));
+    if(!res)break;
+    (res.tiles||[]).forEach(putTile); created+=res.created||0; dupes+=res.duplicates||0; skipped+=res.skipped||0;
+  }
+  $("impDlg").close();
+  if(created){
+    firstMonth=rows.map(r=>r.date.slice(0,7)).sort().reverse()[0]; month=firstMonth; store.set(MKEY,month); calMonth=null;
+    rerender();
+    setStatus(created+" post"+(created>1?"s":"")+" importé"+(created>1?"s":"")+(dupes?", "+dupes+" déjà présent"+(dupes>1?"s":""):"")+(skipped?", "+skipped+" ligne"+(skipped>1?"s":"")+" ignorée"+(skipped>1?"s":""):"")+".");
+  }else if(dupes)setStatus("Tous ces posts étaient déjà dans l'espace.");
+}
+$("xlsPicker").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)importFile(f);});
+$("impClose").onclick=()=>$("impDlg").close();
+$("impDlg").addEventListener("click",e=>{if(e.target===$("impDlg")&&!($("impGo")&&$("impGo").disabled))$("impDlg").close();});
 
 /* ---------- démarrage ---------- */
-if(Array.isArray(reviews))reviews={};
-$("ownerbar").hidden=!canManage;
-const vh=$("viewerhint");
-const touch=matchMedia("(hover: none) and (pointer: coarse)").matches;
-if(!canManage){vh.hidden=false;vh.textContent=touch?"Touche une publication pour la valider ou laisser une remarque.":canArrange?"Clique sur une publication pour la valider ou laisser une remarque. Tu peux aussi glisser un visuel sur une case, ou faire glisser une case pour changer l'ordre.":"Clique sur une publication pour la valider ou laisser une remarque.";}
-renderAppbar(); applySettings(); render();
+if(quiz){
+  let saved=null; try{saved=JSON.parse(sessionStorage.getItem("fc-q-"+ID)||"null");sessionStorage.removeItem("fc-q-"+ID);}catch(e){}
+  if(saved&&typeof saved==="object"){
+    Object.keys(saved).forEach(k=>{if(typeof saved[k]==="string"&&(quiz.answers||{})[k]!==saved[k])qDirty[k]=saved[k];});
+    if(Object.keys(qDirty).length)qTimer=setTimeout(()=>flushQuiz(false),1500);
+  }
+}
+renderTop(); applySettings(); wireFeed(); badges();
+show(initialTab(),false);
 })();

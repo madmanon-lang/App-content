@@ -1,7 +1,7 @@
 <?php
 /**
- * Administration : menu « Espace client » pour créer les feeds, choisir quels clients y ont accès,
- * importer l'export de l'artefact Claude et régler la page.
+ * Administration : menu « Espace client » pour créer les espaces clients (maison d'édition ou client local),
+ * choisir leurs onglets et qui y a accès, régler les notifications, le questionnaire et la page.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -25,7 +25,7 @@ class FC_Admin {
 	}
 
 	public static function action_links( $links ) {
-		array_unshift( $links, '<a href="' . esc_url( self::url() ) . '">Feeds clients</a>' );
+		array_unshift( $links, '<a href="' . esc_url( self::url() ) . '">Espaces clients</a>' );
 		return $links;
 	}
 
@@ -44,6 +44,12 @@ class FC_Admin {
 			array(
 				'rest'  => esc_url_raw( rest_url( FC_REST::NS . '/' ) ),
 				'nonce' => wp_create_nonce( 'wp_rest' ),
+				'types' => array_map(
+					function ( $t ) {
+						return $t['tabs'];
+					},
+					FC_DB::TYPES
+				),
 			)
 		);
 	}
@@ -57,14 +63,20 @@ class FC_Admin {
 		check_admin_referer( $action );
 	}
 
+	private static function posted_type() {
+		$t = sanitize_key( wp_unslash( $_POST['type'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		return isset( FC_DB::TYPES[ $t ] ) ? $t : 'edition';
+	}
+
 	public static function create_feed() {
 		self::guard( 'fc_create_feed' );
 		$name  = sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) );
 		$label = sanitize_text_field( wp_unslash( $_POST['client_label'] ?? '' ) );
-		$id    = FC_DB::create_feed(
-			$name ? $name : 'Nouveau feed',
-			$label ? array( 'clientLabel' => mb_substr( $label, 0, 60 ) ) : array()
-		);
+		$s     = array( 'type' => self::posted_type() );
+		if ( $label ) {
+			$s['clientLabel'] = mb_substr( $label, 0, 60 );
+		}
+		$id = FC_DB::create_feed( $name ? $name : 'Nouveau client', $s );
 		wp_safe_redirect( self::url( array( 'edit' => $id, 'msg' => 'created' ) ) );
 		exit;
 	}
@@ -74,7 +86,7 @@ class FC_Admin {
 		$id   = absint( $_POST['feed'] ?? 0 );
 		$feed = FC_DB::feed( $id );
 		if ( ! $feed ) {
-			wp_die( "Ce feed n'existe plus." );
+			wp_die( "Cet espace n'existe plus." );
 		}
 		$name  = sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) );
 		$label = sanitize_text_field( wp_unslash( $_POST['client_label'] ?? '' ) );
@@ -82,6 +94,10 @@ class FC_Admin {
 		if ( $label ) {
 			$s['clientLabel'] = mb_substr( $label, 0, 60 );
 		}
+		$s['type']          = self::posted_type();
+		$tabs               = array_map( 'sanitize_key', (array) wp_unslash( $_POST['tabs'] ?? array() ) );
+		$tabs               = array_values( array_intersect( array_keys( FC_DB::TABS ), $tabs ) );
+		$s['tabs']          = $tabs ? $tabs : null;
 		$s['clientArrange'] = ! empty( $_POST['client_arrange'] );
 		FC_DB::update_feed(
 			$id,
@@ -112,6 +128,12 @@ class FC_Admin {
 		self::guard( 'fc_settings' );
 		update_option( 'fc_page_id', absint( $_POST['fc_page_id'] ?? 0 ) );
 		update_option( 'fc_fullscreen', empty( $_POST['fc_fullscreen'] ) ? 0 : 1 );
+		update_option( 'fc_notify', empty( $_POST['fc_notify'] ) ? 0 : 1 );
+		$mail = sanitize_email( wp_unslash( $_POST['fc_notify_email'] ?? '' ) );
+		update_option( 'fc_notify_email', $mail ? $mail : get_option( 'admin_email' ) );
+		update_option( 'fc_logo', esc_url_raw( wp_unslash( $_POST['fc_logo'] ?? '' ) ) );
+		$q = trim( sanitize_textarea_field( wp_unslash( $_POST['fc_questionnaire'] ?? '' ) ) );
+		update_option( 'fc_questionnaire', '' === $q ? FC_DB::default_questionnaire() : $q, false );
 		wp_safe_redirect( self::url( array( 'msg' => 'settings' ) ) );
 		exit;
 	}
@@ -125,11 +147,11 @@ class FC_Admin {
 		$edit = absint( $_GET['edit'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification
 		$msg  = sanitize_key( $_GET['msg'] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification
 		$msgs = array(
-			'created'  => 'Feed créé. Choisis maintenant qui y a accès, puis enregistre.',
+			'created'  => 'Espace créé. Choisis maintenant qui y a accès, puis enregistre.',
 			'saved'    => 'Modifications enregistrées.',
-			'deleted'  => 'Feed supprimé.',
+			'deleted'  => 'Espace supprimé.',
 			'settings' => 'Réglages enregistrés.',
-			'confirm'  => 'Coche la case de confirmation pour supprimer le feed.',
+			'confirm'  => 'Coche la case de confirmation pour supprimer l’espace.',
 		);
 		echo '<div class="wrap">';
 		if ( isset( $msgs[ $msg ] ) ) {
@@ -159,26 +181,45 @@ class FC_Admin {
 		return $users;
 	}
 
+	private static function type_radios( $current ) {
+		foreach ( FC_DB::TYPES as $key => $t ) {
+			$tabs = array_map(
+				function ( $k ) {
+					return FC_DB::TABS[ $k ];
+				},
+				$t['tabs']
+			);
+			printf(
+				'<label style="display:block;margin:0 0 8px"><input type="radio" name="type" value="%s" %s> <strong>%s</strong> <span style="color:#646970">— %s</span></label>',
+				esc_attr( $key ),
+				checked( $current, $key, false ),
+				esc_html( $t['label'] ),
+				esc_html( implode( ', ', $tabs ) )
+			);
+		}
+	}
+
 	private static function list_screen() {
 		$feeds   = FC_DB::feeds();
 		$page_id = FC_Front::page_id();
 		?>
-		<h1 class="wp-heading-inline">Espace client</h1>
-		<p>Chaque feed est l’espace d’un client : sa grille, ses validations et ses remarques. Il ne voit que les feeds auxquels tu lui donnes accès.</p>
+		<h1 class="wp-heading-inline">Espaces clients</h1>
+		<p>Chaque client a son espace : selon son type, il y trouve son questionnaire de démarrage, sa stratégie, son calendrier, son feed à valider et ses statistiques. Il ne voit que son espace.</p>
 
 		<?php if ( $page_id && get_post( $page_id ) ) : ?>
 			<p><strong>Adresse de l’espace client :</strong> <a href="<?php echo esc_url( FC_Front::page_url() ); ?>" target="_blank"><?php echo esc_html( FC_Front::page_url() ); ?></a></p>
 		<?php endif; ?>
 
-		<h2>Feeds</h2>
-		<table class="widefat striped" style="max-width:900px">
-			<thead><tr><th>Nom</th><th>Accès client</th><th>Actions</th></tr></thead>
+		<table class="widefat striped" style="max-width:980px">
+			<thead><tr><th>Client</th><th>Type</th><th>Accès</th><th>Actions</th></tr></thead>
 			<tbody>
 			<?php if ( ! $feeds ) : ?>
-				<tr><td colspan="3">Aucun feed pour l’instant : crée le premier ci-dessous.</td></tr>
+				<tr><td colspan="4">Aucun espace pour l’instant : crée le premier ci-dessous.</td></tr>
 			<?php endif; ?>
 			<?php foreach ( $feeds as $f ) : ?>
 				<?php
+				$s     = json_decode( (string) $f->settings, true );
+				$type  = FC_DB::type_of( is_array( $s ) ? $s : array() );
 				$names = array();
 				foreach ( FC_DB::access_users( (int) $f->id ) as $uid ) {
 					$u = get_userdata( $uid );
@@ -189,35 +230,41 @@ class FC_Admin {
 				?>
 				<tr>
 					<td><strong><a href="<?php echo esc_url( self::url( array( 'edit' => (int) $f->id ) ) ); ?>"><?php echo esc_html( $f->name ); ?></a></strong></td>
+					<td><?php echo esc_html( FC_DB::TYPES[ $type ]['label'] ); ?></td>
 					<td><?php echo $names ? esc_html( implode( ', ', $names ) ) : '<em>Personne pour l’instant</em>'; ?></td>
 					<td>
 						<a class="button" href="<?php echo esc_url( self::url( array( 'edit' => (int) $f->id ) ) ); ?>">Réglages</a>
-						<a class="button button-primary" href="<?php echo esc_url( add_query_arg( 'fc_feed', (int) $f->id, FC_Front::page_url() ) ); ?>" target="_blank">Ouvrir le feed</a>
+						<a class="button button-primary" href="<?php echo esc_url( add_query_arg( 'fc_feed', (int) $f->id, FC_Front::page_url() ) ); ?>" target="_blank">Ouvrir l’espace</a>
 					</td>
 				</tr>
 			<?php endforeach; ?>
 			</tbody>
 		</table>
 
-		<h2 style="margin-top:2em">Nouveau feed</h2>
+		<h2 style="margin-top:2em">Nouvel espace client</h2>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<?php wp_nonce_field( 'fc_create_feed' ); ?>
 			<input type="hidden" name="action" value="fc_create_feed">
 			<table class="form-table" role="presentation">
-				<tr><th scope="row"><label for="fc-name">Nom du feed</label></th>
-					<td><input id="fc-name" name="name" type="text" class="regular-text" placeholder="Feed Hachette Heroes" required></td></tr>
-				<tr><th scope="row"><label for="fc-label">Libellé des contenus gérés par le client</label></th>
+				<tr><th scope="row"><label for="fc-name">Nom du client</label></th>
+					<td><input id="fc-name" name="name" type="text" class="regular-text" placeholder="Hachette Heroes" required></td></tr>
+				<tr><th scope="row">Type</th><td><?php self::type_radios( 'edition' ); ?></td></tr>
+				<tr><th scope="row"><label for="fc-label">Libellé des posts gérés par le client</label></th>
 					<td><input id="fc-label" name="client_label" type="text" class="regular-text" placeholder="Géré côté Heroes">
-					<p class="description">Affiché sur les cases que le client publie lui-même (pas de validation nécessaire).</p></td></tr>
+					<p class="description">Affiché sur les posts que le client publie lui-même (pas de validation nécessaire).</p></td></tr>
 			</table>
-			<?php submit_button( 'Créer le feed' ); ?>
+			<?php submit_button( 'Créer l’espace' ); ?>
 		</form>
 
-		<h2 style="margin-top:2em">Réglages de la page</h2>
+		<h2 style="margin-top:2em">Réglages</h2>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<?php wp_nonce_field( 'fc_settings' ); ?>
 			<input type="hidden" name="action" value="fc_settings">
 			<table class="form-table" role="presentation">
+				<tr><th scope="row">Notifications</th>
+					<td><label><input type="checkbox" name="fc_notify" value="1" <?php checked( (bool) get_option( 'fc_notify', 1 ) ); ?>> M’envoyer un e-mail quand un client valide, demande une modification, laisse une remarque, dépose un visuel ou envoie son questionnaire</label>
+					<p><input name="fc_notify_email" type="email" class="regular-text" value="<?php echo esc_attr( FC_Notify::to() ); ?>"></p>
+					<p class="description">Un seul récapitulatif par passage du client, 5 minutes après sa dernière action.</p></td></tr>
 				<tr><th scope="row"><label for="fc-page">Page de l’espace client</label></th>
 					<td><?php
 					wp_dropdown_pages(
@@ -230,9 +277,15 @@ class FC_Admin {
 						)
 					);
 					?>
-					<p class="description">Cette page doit contenir le shortcode <code>[feed_client]</code>. Les clients y sont envoyés après leur connexion.</p></td></tr>
+					<p class="description">Cette page doit contenir le shortcode <code>[feed_client]</code>. Les clients y arrivent après leur connexion.</p></td></tr>
 				<tr><th scope="row">Affichage</th>
 					<td><label><input type="checkbox" name="fc_fullscreen" value="1" <?php checked( (bool) get_option( 'fc_fullscreen' ) ); ?>> Plein écran, sans l’en-tête ni le pied de page du thème (recommandé : chargement beaucoup plus rapide)</label></td></tr>
+				<tr><th scope="row"><label for="fc-logo">Logo</label></th>
+					<td><input id="fc-logo" name="fc_logo" type="url" class="large-text" value="<?php echo esc_attr( (string) get_option( 'fc_logo' ) ); ?>" placeholder="<?php echo esc_attr( FC_Front::logo_url() ); ?>">
+					<p class="description">Laisse vide pour utiliser le logo rose de ton thème. Sinon, colle l’adresse d’une image de la médiathèque (de préférence claire, l’espace est sombre).</p></td></tr>
+				<tr><th scope="row"><label for="fc-quiz">Questionnaire de démarrage</label></th>
+					<td><textarea id="fc-quiz" name="fc_questionnaire" rows="18" class="large-text code"><?php echo esc_textarea( (string) get_option( 'fc_questionnaire', FC_DB::default_questionnaire() ) ); ?></textarea>
+					<p class="description">Une question par ligne. Une ligne qui commence par <code>#</code> crée une rubrique. Les réponses déjà données restent lisibles même si tu modifies une question.</p></td></tr>
 			</table>
 			<?php submit_button( 'Enregistrer les réglages' ); ?>
 		</form>
@@ -240,7 +293,7 @@ class FC_Admin {
 		<h2 style="margin-top:2em">Donner accès à un client</h2>
 		<ol>
 			<li>Va dans <a href="<?php echo esc_url( admin_url( 'user-new.php' ) ); ?>">Comptes → Ajouter</a> et crée son compte avec le rôle <strong>Client (espace client)</strong>. Laisse « Envoyer une notification » coché : il recevra un e-mail pour choisir son mot de passe.</li>
-			<li>Ouvre les réglages du feed et coche son nom dans « Accès client ».</li>
+			<li>Ouvre les réglages de son espace et coche son nom dans « Accès client ».</li>
 			<li>Envoie-lui l’adresse de l’espace client.</li>
 		</ol>
 		<?php
@@ -250,19 +303,28 @@ class FC_Admin {
 		$s        = $feed->settings;
 		$assigned = FC_DB::access_users( $feed->id );
 		$users    = self::client_users( $assigned );
+		$tabs     = FC_DB::tabs_of( $s );
 		?>
 		<h1 class="wp-heading-inline"><?php echo esc_html( $feed->name ); ?></h1>
-		<a class="page-title-action" href="<?php echo esc_url( add_query_arg( 'fc_feed', $feed->id, FC_Front::page_url() ) ); ?>" target="_blank">Ouvrir le feed</a>
-		<p><a href="<?php echo esc_url( self::url() ); ?>">← Tous les feeds</a></p>
+		<a class="page-title-action" href="<?php echo esc_url( add_query_arg( 'fc_feed', $feed->id, FC_Front::page_url() ) ); ?>" target="_blank">Ouvrir l’espace</a>
+		<p><a href="<?php echo esc_url( self::url() ); ?>">← Tous les espaces</a></p>
 
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<?php wp_nonce_field( 'fc_save_feed' ); ?>
 			<input type="hidden" name="action" value="fc_save_feed">
 			<input type="hidden" name="feed" value="<?php echo (int) $feed->id; ?>">
 			<table class="form-table" role="presentation">
-				<tr><th scope="row"><label for="fc-name">Nom du feed</label></th>
+				<tr><th scope="row"><label for="fc-name">Nom du client</label></th>
 					<td><input id="fc-name" name="name" type="text" class="regular-text" value="<?php echo esc_attr( $feed->name ); ?>" required></td></tr>
-				<tr><th scope="row"><label for="fc-label">Libellé des contenus gérés par le client</label></th>
+				<tr><th scope="row">Type</th><td id="fc-types"><?php self::type_radios( FC_DB::type_of( $s ) ); ?></td></tr>
+				<tr><th scope="row">Onglets</th>
+					<td><fieldset id="fc-tabs">
+					<?php foreach ( FC_DB::TABS as $key => $label ) : ?>
+						<label style="display:inline-block;margin:0 18px 6px 0"><input type="checkbox" name="tabs[]" value="<?php echo esc_attr( $key ); ?>" <?php checked( in_array( $key, $tabs, true ) ); ?>> <?php echo esc_html( $label ); ?></label>
+					<?php endforeach; ?>
+					</fieldset>
+					<p class="description">Changer de type coche les onglets habituels de ce type ; tu peux ensuite ajuster.</p></td></tr>
+				<tr><th scope="row"><label for="fc-label">Libellé des posts gérés par le client</label></th>
 					<td><input id="fc-label" name="client_label" type="text" class="regular-text" value="<?php echo esc_attr( $s['clientLabel'] ); ?>"></td></tr>
 				<tr><th scope="row">Accès client</th>
 					<td>
@@ -278,28 +340,29 @@ class FC_Admin {
 						<?php endif; ?>
 					</td></tr>
 				<tr><th scope="row">Ce que le client peut faire</th>
-					<td><p>Valider les publications et laisser des remarques : toujours.</p>
-					<label><input type="checkbox" name="client_arrange" value="1" <?php checked( ! empty( $s['clientArrange'] ) ); ?>> Glisser-déposer : déposer ou remplacer des visuels et changer l’ordre des cases</label>
-					<p class="description">Ajouter, supprimer ou renommer des cases reste réservé à l’administration.</p></td></tr>
+					<td><p>Valider les posts, laisser des remarques, remplir son questionnaire : toujours.</p>
+					<label><input type="checkbox" name="client_arrange" value="1" <?php checked( ! empty( $s['clientArrange'] ) ); ?>> Glisser-déposer : déposer ou remplacer des visuels et changer l’ordre des posts</label>
+					<p class="description">Ajouter, supprimer ou renommer des posts, la stratégie et les statistiques restent réservés à l’administration.</p></td></tr>
 			</table>
 			<?php submit_button( 'Enregistrer' ); ?>
 		</form>
 
 		<h2 style="margin-top:2em">Importer depuis l’artefact Claude</h2>
-		<p>Dans l’artefact, clique sur <strong>Exporter pour OVH</strong> pour obtenir <code>feed-export.json</code>, puis choisis ce fichier ici. Les cases, visuels et validations sont ajoutés à ce feed.</p>
+		<p>Dans l’artefact, clique sur <strong>Exporter pour OVH</strong> pour obtenir <code>feed-export.json</code>, puis choisis ce fichier ici. Les posts, visuels et validations sont ajoutés à cet espace.</p>
+		<p>Pour importer une liste de posts depuis Excel, ouvre l’espace et utilise le bouton <strong>Importer un Excel</strong> de l’onglet Feed.</p>
 		<p>
 			<input type="file" id="fc-import-file" accept=".json,application/json">
 			<button type="button" class="button button-primary" id="fc-import-btn" data-feed="<?php echo (int) $feed->id; ?>">Importer</button>
 		</p>
 		<p id="fc-import-status" aria-live="polite"></p>
 
-		<h2 style="margin-top:2em">Supprimer ce feed</h2>
+		<h2 style="margin-top:2em">Supprimer cet espace</h2>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<?php wp_nonce_field( 'fc_delete_feed' ); ?>
 			<input type="hidden" name="action" value="fc_delete_feed">
 			<input type="hidden" name="feed" value="<?php echo (int) $feed->id; ?>">
-			<p><label><input type="checkbox" name="confirm" value="1"> Je confirme : supprimer définitivement ce feed, ses cases, ses visuels et ses validations.</label></p>
-			<?php submit_button( 'Supprimer le feed', 'delete' ); ?>
+			<p><label><input type="checkbox" name="confirm" value="1"> Je confirme : supprimer définitivement cet espace, ses posts, visuels, documents, réponses et statistiques.</label></p>
+			<?php submit_button( 'Supprimer l’espace', 'delete' ); ?>
 		</form>
 		<?php
 	}

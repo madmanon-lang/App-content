@@ -95,7 +95,7 @@ class FC_Front {
 	}
 
 	public static function print_preloads() {
-		foreach ( array( 'instrument-sans', 'fraunces' ) as $f ) {
+		foreach ( array( 'archivo', 'caslon' ) as $f ) {
 			printf( '<link rel="preload" href="%s" as="font" type="font/woff2" crossorigin>' . "\n", esc_url( FC_URL . 'assets/fonts/' . $f . '.woff2' ) );
 		}
 	}
@@ -143,8 +143,8 @@ class FC_Front {
 
 		if ( ! $feeds ) {
 			$html = $manage
-				? '<h1>Aucun feed pour l’instant</h1><p>Crée le premier feed de tes clients depuis l’administration.</p><p><a class="fc-btn" href="' . esc_url( admin_url( 'admin.php?page=feed-client' ) ) . '">Créer un feed</a></p>'
-				: '<h1>Bonjour ' . esc_html( $user->display_name ) . '</h1><p>Aucun feed n’est encore associé à ton compte. Il apparaîtra ici dès qu’il sera prêt.</p>';
+				? '<h1>Aucun espace client</h1><p>Crée le premier espace client depuis l’administration.</p><p><a class="fc-btn" href="' . esc_url( admin_url( 'admin.php?page=feed-client' ) ) . '">Créer un espace</a></p>'
+				: '<p class="fc-manu">bonjour !</p><h1>' . esc_html( $user->display_name ) . '</h1><p>Votre espace client est en cours de préparation. Il apparaîtra ici dès qu’il sera prêt.</p>';
 			$html .= '<p class="fc-small"><a href="' . esc_url( wp_logout_url( remove_query_arg( 'fc_feed', $here ) ) ) . '">Se déconnecter</a></p>';
 			return self::card( $html );
 		}
@@ -179,9 +179,21 @@ class FC_Front {
 			),
 			'user'     => array(
 				'name'    => $user->display_name,
+				'first'   => $user->first_name ? $user->first_name : $user->display_name,
 				'manage'  => $manage,
 				'arrange' => $c['arrange'],
 			),
+			'logo'     => self::logo_url(),
+			'tabsDef'  => FC_DB::TABS,
+			'metrics'  => FC_DB::METRICS,
+			'types'    => array_map(
+				function ( $t ) {
+					return $t['label'];
+				},
+				FC_DB::TYPES
+			),
+			'template' => FC_URL . 'assets/modele-import-posts.xlsx',
+			'maxUpload' => (int) wp_max_upload_size(),
 			'logout'   => wp_logout_url( $base ),
 			'admin'    => $manage ? admin_url( 'admin.php?page=feed-client&edit=' . $feed_id ) : null,
 			'site'     => $fullscreen ? array(
@@ -197,8 +209,25 @@ class FC_Front {
 		return ob_get_clean();
 	}
 
+	/** Logo affiché en haut de l'espace : réglage de l'extension, sinon le logo rose du thème M.AD, sinon le logo du site. */
+	public static function logo_url() {
+		$opt = (string) get_option( 'fc_logo' );
+		if ( $opt ) {
+			return esc_url_raw( $opt );
+		}
+		foreach ( array( 'img/logo-rose.png', 'img/logo-rose.svg' ) as $f ) {
+			if ( file_exists( get_stylesheet_directory() . '/' . $f ) ) {
+				return get_stylesheet_directory_uri() . '/' . $f;
+			}
+		}
+		$id = (int) get_theme_mod( 'custom_logo' );
+		return $id ? (string) wp_get_attachment_image_url( $id, 'medium' ) : '';
+	}
+
 	private static function card( $inner ) {
-		return '<div class="fc-login"><div class="fc-card">' . $inner . '</div></div>';
+		$logo = self::logo_url();
+		$top  = $logo ? '<img class="fc-logo skip-lazy no-lazy" data-skip-lazy="1" loading="eager" src="' . esc_url( $logo ) . '" alt="' . esc_attr( get_bloginfo( 'name' ) ) . '">' : '';
+		return '<div class="fc-login"><div class="fc-card">' . $top . $inner . '</div></div>';
 	}
 
 	private static function login_box() {
@@ -207,7 +236,13 @@ class FC_Front {
 		ob_start();
 		?>
 		<div class="fc-login"><div class="fc-card">
-			<p class="fc-eyebrow"><?php echo esc_html( get_bloginfo( 'name' ) ); ?></p>
+			<?php $logo = self::logo_url(); ?>
+			<?php if ( $logo ) : ?>
+				<img class="fc-logo skip-lazy no-lazy" data-skip-lazy="1" loading="eager" src="<?php echo esc_url( $logo ); ?>" alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>">
+			<?php else : ?>
+				<p class="fc-eyebrow"><?php echo esc_html( get_bloginfo( 'name' ) ); ?></p>
+			<?php endif; ?>
+			<p class="fc-manu">bienvenue !</p>
 			<h1>Espace client</h1>
 			<?php if ( $failed ) : ?>
 				<p class="fc-err" role="alert">Identifiant ou mot de passe incorrect.</p>

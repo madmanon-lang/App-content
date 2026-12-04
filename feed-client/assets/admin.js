@@ -1,6 +1,17 @@
-/* Feed Client : import de l'export de l'artefact Claude, case par case (évite les limites d'envoi de l'hébergement). */
+/* Espace client : onglets par défaut selon le type, et import de l'export de l'artefact Claude post par post
+   (évite les limites d'envoi de l'hébergement). */
 (() => {
   "use strict";
+  // Changer de type coche les onglets habituels de ce type.
+  const types = document.getElementById("fc-types"), tabs = document.getElementById("fc-tabs");
+  if (types && tabs && window.FC_ADMIN && FC_ADMIN.types) {
+    types.addEventListener("change", e => {
+      const def = FC_ADMIN.types[e.target.value];
+      if (!def) return;
+      tabs.querySelectorAll("input[type=checkbox]").forEach(c => { c.checked = def.includes(c.value); });
+    });
+  }
+
   const btn = document.getElementById("fc-import-btn");
   const input = document.getElementById("fc-import-file");
   const out = document.getElementById("fc-import-status");
@@ -40,7 +51,7 @@
       let n = 0;
       for (const t of data.tiles) {
         n++;
-        say("Import en cours… case " + n + " sur " + data.tiles.length);
+        say("Import en cours… post " + n + " sur " + data.tiles.length);
         const form = new FormData();
         form.append("tile", JSON.stringify({ pos: t.pos, date: t.date, subject: t.subject, kind: t.kind, format: t.format, reel: t.reel, folder: t.folder }));
         if (reviews[t.id]) form.append("review", JSON.stringify(reviews[t.id]));
@@ -50,11 +61,11 @@
           form.append("media_name", t.media.name || "");
         }
         const res = await call("feeds/" + feed + "/import", { body: form });
-        if (res && res.warning) warnings.push("« " + (t.subject || "case") + " » : " + res.warning);
+        if (res && res.warning) warnings.push("« " + (t.subject || "post") + " » : " + res.warning);
       }
-      say("Import terminé : " + n + " case" + (n > 1 ? "s" : "") + " ajoutée" + (n > 1 ? "s" : "") + "." + (warnings.length ? " Visuels non importés : " + warnings.join(" ; ") : ""), !!warnings.length);
+      say("Import terminé : " + n + " post" + (n > 1 ? "s" : "") + " ajouté" + (n > 1 ? "s" : "") + "." + (warnings.length ? " Visuels non importés : " + warnings.join(" ; ") : ""), !!warnings.length);
     } catch (e) {
-      say("L'import s'est arrêté : " + e.message + ". Les cases déjà importées sont conservées.", true);
+      say("L'import s'est arrêté : " + e.message + ". Les posts déjà importés sont conservés.", true);
     } finally {
       btn.disabled = false;
     }
