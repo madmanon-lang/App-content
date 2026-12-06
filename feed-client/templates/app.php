@@ -102,7 +102,7 @@ $tabs = $boot['state']['space']['tabs'];
   <button class="close" id="impClose" type="button" aria-label="Fermer">×</button>
   <div class="imp" id="imp"></div>
 </dialog>
-<input type="file" id="picker" accept="image/*,video/*" hidden>
+<input type="file" id="picker" accept="image/*,video/*,.mov,.mp4,.m4v,.webm,.heic" multiple hidden>
 <input type="file" id="xlsPicker" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
 <input type="file" id="pdfPicker" accept="application/pdf,.pdf" hidden>
 </template></div>

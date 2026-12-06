@@ -101,9 +101,44 @@ class FC_DB {
   meta_value longtext NULL,
   PRIMARY KEY  (feed_id,meta_key)
 ) $c;",
+				'CREATE TABLE ' . self::t( 'slides' ) . " (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  tile_id bigint(20) unsigned NOT NULL,
+  pos double NOT NULL DEFAULT 0,
+  att_id bigint(20) unsigned NOT NULL,
+  poster_id bigint(20) unsigned NULL,
+  type varchar(10) NOT NULL DEFAULT 'image',
+  name varchar(255) NULL,
+  PRIMARY KEY  (id),
+  KEY tile_id (tile_id)
+) $c;",
 			)
 		);
+		$before = (int) get_option( 'fc_db_version' );
+		if ( $before < 3 ) {
+			self::migrate_slides();
+		}
 		update_option( 'fc_db_version', FC_DB_VERSION, false );
+	}
+
+	/** Version 3 : le visuel unique d'un post devient le premier visuel de sa liste (carrousel). */
+	private static function migrate_slides() {
+		global $wpdb;
+		$rows = $wpdb->get_results( 'SELECT id, media_id, media_name FROM ' . self::t( 'tiles' ) . ' WHERE media_id > 0' );
+		foreach ( $rows as $r ) {
+			$has = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . self::t( 'slides' ) . ' WHERE tile_id = %d', $r->id ) );
+			if ( ! $has ) {
+				// Les anciennes vidéos n'avaient qu'une image extraite : elle devient une image.
+				self::add_slide(
+					(int) $r->id,
+					array(
+						'att_id' => (int) $r->media_id,
+						'type'   => 'image',
+						'name'   => $r->media_name,
+					)
+				);
+			}
+		}
 	}
 
 	/* ---------- espaces ---------- */
@@ -392,11 +427,102 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 
 	public static function delete_tile( $id, $media_id = 0 ) {
 		global $wpdb;
+		foreach ( self::slides_of( $id ) as $s ) {
+			self::delete_slide( $s );
+		}
 		$wpdb->delete( self::t( 'tiles' ), array( 'id' => $id ) );
 		$wpdb->delete( self::t( 'reviews' ), array( 'tile_id' => $id ) );
 		if ( $media_id ) {
-			self::delete_media( $media_id );
+			self::delete_media( $media_id ); // sans effet si le fichier a déjà été supprimé avec les visuels
 		}
+	}
+
+	/* ---------- visuels d'un post : une image, un carrousel ou une vidéo ---------- */
+
+	public static function slides_of( $tile_id ) {
+		global $wpdb;
+		return $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'slides' ) . ' WHERE tile_id = %d ORDER BY pos ASC, id ASC', $tile_id ) );
+	}
+
+	/** Tous les visuels d'un espace, rangés par post. */
+	public static function slides_by_tile( $feed_id ) {
+		global $wpdb;
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT s.* FROM ' . self::t( 'slides' ) . ' s INNER JOIN ' . self::t( 'tiles' ) . ' t ON t.id = s.tile_id WHERE t.feed_id = %d ORDER BY s.pos ASC, s.id ASC',
+				$feed_id
+			)
+		);
+		$out = array();
+		foreach ( $rows as $r ) {
+			$out[ (int) $r->tile_id ][] = $r;
+		}
+		return $out;
+	}
+
+	public static function slide( $id ) {
+		global $wpdb;
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'slides' ) . ' WHERE id = %d', $id ) );
+	}
+
+	/** Ajoute un visuel, à la fin de la liste sauf si une position est donnée. */
+	public static function add_slide( $tile_id, $fields ) {
+		global $wpdb;
+		if ( ! isset( $fields['pos'] ) ) {
+			$max           = $wpdb->get_var( $wpdb->prepare( 'SELECT MAX(pos) FROM ' . self::t( 'slides' ) . ' WHERE tile_id = %d', $tile_id ) );
+			$fields['pos'] = null === $max ? 0 : (float) $max + 1;
+		}
+		$fields['tile_id'] = $tile_id;
+		$wpdb->insert( self::t( 'slides' ), $fields );
+		return (int) $wpdb->insert_id;
+	}
+
+	public static function delete_slide( $slide ) {
+		global $wpdb;
+		$wpdb->delete( self::t( 'slides' ), array( 'id' => (int) $slide->id ) );
+		self::delete_media( (int) $slide->att_id );
+		if ( $slide->poster_id ) {
+			self::delete_media( (int) $slide->poster_id );
+		}
+	}
+
+	public static function order_slides( $tile_id, $ids ) {
+		global $wpdb;
+		foreach ( array_values( $ids ) as $i => $sid ) {
+			$wpdb->update(
+				self::t( 'slides' ),
+				array( 'pos' => $i ),
+				array(
+					'id'      => (int) $sid,
+					'tile_id' => (int) $tile_id,
+				)
+			);
+		}
+	}
+
+	/**
+	 * Après un changement de visuels : le premier sert de couverture dans la grille,
+	 * et le format se déduit du contenu s'il n'a pas été choisi (plusieurs visuels : carrousel ; une vidéo : reel).
+	 */
+	public static function sync_cover( $tile_id ) {
+		$tile = self::tile( $tile_id );
+		if ( ! $tile ) {
+			return;
+		}
+		$slides = self::slides_of( $tile_id );
+		$first  = $slides ? $slides[0] : null;
+		$fields = array(
+			'media_id'   => $first ? (int) ( $first->poster_id ? $first->poster_id : $first->att_id ) : null,
+			'media_type' => $first ? $first->type : null,
+			'media_name' => $first ? $first->name : null,
+		);
+		$fmt = $tile->fmt;
+		if ( count( $slides ) > 1 && ( ! $fmt || 'single' === $fmt ) ) {
+			$fields['fmt'] = 'carousel';
+		} elseif ( 1 === count( $slides ) && ! $fmt && 'video' === $first->type ) {
+			$fields['fmt'] = 'reel';
+		}
+		self::update_tile( (int) $tile_id, $fields );
 	}
 
 	/** Supprime un fichier de la médiathèque, seulement s'il a été déposé par cet outil. */
@@ -427,7 +553,14 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 			)
 		);
 		$meta      = self::all_meta( $feed->id );
-		$media_ids = array_filter( array_map( 'intval', wp_list_pluck( $rows, 'media_id' ) ) );
+		$slides    = self::slides_by_tile( $feed->id );
+		$media_ids = array();
+		foreach ( $slides as $list ) {
+			foreach ( $list as $s ) {
+				$media_ids[] = (int) $s->att_id;
+				$media_ids[] = (int) $s->poster_id;
+			}
+		}
 		foreach ( (array) ( $meta['docs'] ?? array() ) as $d ) {
 			$media_ids[] = (int) ( $d['id'] ?? 0 );
 		}
@@ -442,7 +575,12 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 				'type' => self::type_of( $feed->settings ),
 				'tabs' => $tabs,
 			),
-			'tiles'         => array_map( array( __CLASS__, 'tile_js' ), $rows ),
+			'tiles'         => array_map(
+				function ( $row ) use ( $slides ) {
+					return self::tile_js( $row, $slides[ (int) $row->id ] ?? array() );
+				},
+				$rows
+			),
 			'reviews'       => new stdClass(),
 			'settings'      => $feed->settings,
 			'questionnaire' => in_array( 'questionnaire', $tabs, true ) ? self::questionnaire_js( $meta['questionnaire'] ?? null ) : null,
@@ -455,7 +593,12 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 		return $out;
 	}
 
-	public static function tile_js( $row ) {
+	/** Un post pour la page. $slides : ses visuels s'ils sont déjà chargés (sinon une requête). */
+	public static function tile_js( $row, $slides = null ) {
+		if ( null === $slides ) {
+			$slides = self::slides_of( (int) $row->id );
+		}
+		$list = array_values( array_filter( array_map( array( __CLASS__, 'slide_js' ), $slides ) ) );
 		return array(
 			'id'      => (string) $row->id,
 			'pos'     => (float) $row->pos,
@@ -464,29 +607,38 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 			'kind'    => 'client' === $row->kind ? 'client' : 'feed',
 			'format'  => $row->fmt ? (string) $row->fmt : null,
 			'folder'  => $row->folder ? (string) $row->folder : null,
-			'media'   => self::media_js( $row ),
+			'media'   => $list ? $list[0] : null, // couverture : le premier visuel
+			'slides'  => $list,
 		);
 	}
 
-	public static function media_js( $row ) {
-		if ( empty( $row->media_id ) ) {
-			return null;
-		}
-		$full = wp_get_attachment_image_src( (int) $row->media_id, 'full' );
+	/** Un visuel : l'image (ou l'image de couverture d'une vidéo) et, pour une vidéo, l'adresse du fichier. */
+	public static function slide_js( $s ) {
+		$video = 'video' === $s->type;
+		$img   = $video ? (int) $s->poster_id : (int) $s->att_id;
+		$full  = $img ? wp_get_attachment_image_src( $img, 'full' ) : false;
 		if ( ! $full ) {
 			return null;
 		}
-		$thumb = wp_get_attachment_image_src( (int) $row->media_id, 'fc_grid' );
-		return array(
-			'id'    => (int) $row->media_id,
-			'type'  => 'video' === $row->media_type ? 'video' : 'image',
-			'name'  => (string) $row->media_name,
+		$thumb = wp_get_attachment_image_src( $img, 'fc_grid' );
+		$out   = array(
+			'id'    => (string) $s->id,
+			'type'  => $video ? 'video' : 'image',
+			'name'  => (string) $s->name,
 			'full'  => $full[0],
 			'w'     => (int) $full[1],
 			'h'     => (int) $full[2],
 			'thumb' => $thumb ? $thumb[0] : $full[0],
 			'tw'    => $thumb ? (int) $thumb[1] : (int) $full[1],
 		);
+		if ( $video ) {
+			$url = wp_get_attachment_url( (int) $s->att_id );
+			if ( ! $url ) {
+				return null;
+			}
+			$out['video'] = $url;
+		}
+		return $out;
 	}
 
 	public static function review_js( $r ) {

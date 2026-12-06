@@ -194,6 +194,7 @@ class FC_Front {
 			),
 			'template' => FC_URL . 'assets/modele-import-posts.xlsx',
 			'maxUpload' => (int) wp_max_upload_size(),
+			'maxVideo'  => FC_REST::MAX_VIDEO,
 			'logout'   => wp_logout_url( $base ),
 			'admin'    => $manage ? admin_url( 'admin.php?page=feed-client&edit=' . $feed_id ) : null,
 			'site'     => $fullscreen ? array(

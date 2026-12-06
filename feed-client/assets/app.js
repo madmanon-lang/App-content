@@ -68,7 +68,8 @@ function months(){
   const set=new Set([...(settings.months||[]),...tiles.map(monthOf).filter(Boolean)]);
   return [...set].sort();
 }
-function formatOf(t){if(t.format)return t.format;if(t.media&&t.media.type==="video")return"reel";return null;}
+const slidesOf=t=>t.slides||(t.media?[t.media]:[]);
+function formatOf(t){if(t.format)return t.format;const sl=slidesOf(t);if(sl.length>1)return"carousel";if(sl[0]&&sl[0].type==="video")return"reel";return null;}
 function stateOf(t){if(t.kind==="client")return null;const r=reviews[t.id]||{};if(r.validated)return"ok";if(r.changes)return"fix";return fullUrl(t.media)?"todo":null;}
 const todoList=()=>tiles.filter(t=>stateOf(t)==="todo").sort((a,b)=>String(a.date).localeCompare(String(b.date)));
 
@@ -238,7 +239,10 @@ function jumpTo(m){
   el.scrollIntoView({behavior:reduceMotion()?"auto":"smooth",block:"start"});
   root.querySelectorAll('.tile[data-month="'+m+'"]').forEach(x=>{x.classList.remove("flash");void x.offsetWidth;x.classList.add("flash");});
 }
-const busy=new Set();
+// Envois en cours, par post : [{key,name,kind,p,preview,replace}]
+const ups=new Map();
+const upsOf=id=>ups.get(id)||[];
+function upLabel(id){const a=upsOf(id);if(!a.length)return"";const c=a[0];return"Envoi"+(a.length>1?" de "+a.length+" fichiers":"")+(c.p>0&&c.p<1?" · "+Math.round(c.p*100)+" %":"…");}
 
 /* ---------- feed : grille ---------- */
 function imgTag(m,i,cls){
@@ -264,17 +268,18 @@ function linkInfo(t){
   return{label:"Ouvrir le dossier",lab:"Dossier du contenu",ph:"Colle le lien du dossier Drive",small:SVG.folder,big:SVG.folderBig};
 }
 function tileInner(t,i){
-  const r=reviews[t.id]||{}, has=!!fullUrl(t.media);
+  const r=reviews[t.id]||{}, has=!!fullUrl(t.media), up=upsOf(t.id), upPrev=!has&&up.find(u=>u.preview);
   let body;
   if(has) body=imgTag(t.media,i);
+  else if(upPrev) body=imgTag({preview:upPrev.preview},i);
   else if(t.kind==="client") body=`<div class="ph"><span class="kicker">${esc(clientLabel())}</span><span class="subj">${esc(t.subject)}</span></div>`;
-  else body=`<div class="ph"><span class="subj">${esc(t.subject)}</span>${canArrange?"<span>Déposez une image ou une vidéo</span>":"<span>Visuel à venir</span>"}</div>`;
+  else body=`<div class="ph"><span class="subj">${esc(t.subject)}</span>${canArrange?"<span>Déposez une ou plusieurs images, ou une vidéo</span>":"<span>Visuel à venir</span>"}</div>`;
   const li=linkInfo(t);
   const left=(has&&t.kind==="client"?`<span class="ctag">${esc(clientLabel())}</span>`:"")+(t.folder?`<a class="folder-link" href="${esc(t.folder)}" target="_blank" rel="noopener" title="${li.label}" aria-label="${li.label}">${li.small}</a>`:"");
   const st=stateOf(t);
   const big=st==="ok"?'<span class="stamp ok"><i>✓</i>Validé</span>':st==="fix"?'<span class="stamp fix"><i>✎</i>À modifier</span>':st==="todo"?'<span class="stamp todo"><i></i>À valider</span>':"";
   const right=(r.remark&&t.kind!=="client"?'<span class="tag-note">Remarque</span>':"")+(formatOf(t)==="reel"?SVG.reel:formatOf(t)==="carousel"?SVG.carousel:"");
-  return body+big+`<div class="marks"><span class="l">${left}</span><span class="r">${right}</span></div><span class="date"><b>${esc(label(t.date))}</b><small>${esc(t.subject)}</small></span>`+(busy.has(t.id)?'<div class="busy"><span class="spin"></span>Envoi…</div>':"");
+  return body+big+`<div class="marks"><span class="l">${left}</span><span class="r">${right}</span></div><span class="date"><b>${esc(label(t.date))}</b><small>${esc(t.subject)}</small></span>`+(up.length?`<div class="busy"><span class="spin"></span><span data-upt="${t.id}">${upLabel(t.id)}</span></div>`:"");
 }
 function renderFeed(){
   if(!$("v-feed"))return;
@@ -313,7 +318,7 @@ function wireDnD(el,t){
   el.addEventListener("dragleave",()=>el.classList.remove("drag-over","file-over"));
   el.addEventListener("drop",e=>{
     e.preventDefault(); el.classList.remove("drag-over","file-over");
-    if(hasFiles(e)){const f=e.dataTransfer.files[0];if(f)attachFile(t.id,f);return;}
+    if(hasFiles(e)){const fs=[...e.dataTransfer.files];if(fs.length)addFiles(t.id,fs);return;}
     if(dragId&&dragId!==t.id)moveTile(dragId,t.id);
   });
 }
@@ -376,43 +381,177 @@ function videoFrame(file){
     v.src=u;
   });
 }
-const preload=url=>new Promise(r=>{const i=new Image();i.onload=i.onerror=()=>r();i.src=url;setTimeout(r,8000);});
-async function attachFile(id,file){
-  if(!canArrange){setStatus("Votre accès ne permet pas d'ajouter des visuels.",true);return;}
-  const isVid=/^video\//.test(file.type)||/\.(mov|mp4|m4v|webm)$/i.test(file.name);
-  const isImg=/^image\//.test(file.type);
-  if(!isVid&&!isImg){setStatus("« "+file.name+" » n'est ni une image ni une vidéo.",true);return;}
-  busy.add(id); rerender();
-  let blob, local=null;
-  try{blob=isVid?await videoFrame(file):await imageToJpeg(file);}
-  catch(e){
-    busy.delete(id); rerender();
-    setStatus(e&&e.message==="vidéo illisible"?"Ce navigateur ne peut pas lire cette vidéo. Exportez-la en MP4 ou déposez plutôt une image de couverture.":"Cette image n'a pas pu être lue. Essayez en JPG ou PNG.",true);
-    return;
-  }
-  // Aperçu immédiat pendant l'envoi
-  const t=tiles.find(x=>x.id===id), before=t&&t.media;
-  local=URL.createObjectURL(blob);
-  if(t){t.media={preview:local,type:isVid?"video":"image",name:file.name};rerender();}
-  const form=new FormData(); form.append("file",blob,"visuel.jpg"); form.append("type",isVid?"video":"image"); form.append("name",file.name);
-  const res=await write(()=>api("tiles/"+id+"/media",{form}));
-  if(res&&res.tile){
-    if(res.tile.media)await preload(res.tile.media.thumb||res.tile.media.full);
-    putTile(res.tile);
-    setStatus(isVid?"Vidéo ajoutée : le post affiche une image extraite de la vidéo.":"Image ajoutée.");
-  }else{
-    const cur=tiles.find(x=>x.id===id); if(cur&&cur.media&&cur.media.preview===local)cur.media=before||null;
-  }
-  busy.delete(id); rerender(); URL.revokeObjectURL(local);
+// Image de couverture neutre, quand le navigateur ne sait pas lire la vidéo.
+function placeholderPoster(){
+  const c=document.createElement("canvas"); c.width=720; c.height=1280;
+  const x=c.getContext("2d"); x.fillStyle="#2D1713"; x.fillRect(0,0,720,1280);
+  x.fillStyle="#F0A0AF"; x.beginPath(); x.moveTo(300,560); x.lineTo(300,720); x.lineTo(430,640); x.closePath(); x.fill();
+  return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error("conversion")),"image/jpeg",.8));
 }
-let pickFor=null;
-$("picker").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f&&pickFor)attachFile(pickFor,f);});
+const kindOf=f=>/^video\//.test(f.type)||/\.(mov|mp4|m4v|webm)$/i.test(f.name)?"video":/^image\//.test(f.type)||/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name)?"image":null;
+// Taille d'un morceau : sous la limite d'envoi de l'hébergement, 8 Mo au plus.
+const CHUNK=Math.max(262144,Math.min(8388608,(BOOT.maxUpload||2097152)-131072));
+const MAX_VIDEO=BOOT.maxVideo||314572800;
+const newToken=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(36).padStart(2,"0")).join("");
+// Nouvel essai après une coupure réseau ou un serveur momentanément indisponible.
+async function retry(fn){
+  for(let i=0;;i++){
+    try{return await fn();}
+    catch(e){if(i>=3||!(e&&(e.code==="network"||[502,503,504].includes(e.status))))throw e;await new Promise(r=>setTimeout(r,700*(i+1)*(i+1)));}
+  }
+}
+// Un fichier part en morceaux ; seul le dernier passe par la file des écritures (c'est lui qui crée le visuel).
+async function sendFile(id,blob,o){
+  const tok=newToken(), total=blob.size;
+  for(let off=0;;){
+    const end=Math.min(total,off+CHUNK), last=end>=total, at=off;
+    const form=()=>{const f=new FormData();f.append("token",tok);f.append("offset",at);f.append("total",total);f.append("type",o.type);f.append("name",o.name);f.append("chunk",blob.slice(at,end),"part");if(last&&o.poster)f.append("poster",o.poster,"couverture.jpg");if(last&&o.replace)f.append("replace",o.replace);return f;};
+    if(last)return write(()=>retry(()=>api("tiles/"+id+"/slides",{form:form()})));
+    try{await retry(()=>api("tiles/"+id+"/slides",{form:form()}));}catch(e){setStatus(errMsg(e),true);return null;}
+    off=end; o.progress(off/total);
+  }
+}
+async function sendItem(id,it){
+  let blob, poster=null;
+  if(it.kind==="image"){
+    try{blob=await imageToJpeg(it.file);}catch(e){setStatus("« "+it.name+" » n'a pas pu être lue. Essayez en JPG ou PNG.",true);return null;}
+    it.preview=URL.createObjectURL(blob);
+  }else{
+    blob=it.file;
+    try{poster=await videoFrame(it.file);}
+    catch(e){poster=await placeholderPoster().catch(()=>null);it.warn="Ce navigateur ne sait pas lire « "+it.name+" » : exportez-la en MP4 (H.264) pour qu'elle se lise partout.";}
+    if(poster)it.preview=URL.createObjectURL(poster);
+  }
+  rerender();
+  return sendFile(id,blob,{type:it.kind,name:it.name,poster,replace:it.replace,progress:p=>{it.p=p;paintUp(id);}});
+}
+function paintUp(id){
+  $$('[data-upt="'+id+'"]').forEach(el=>{el.textContent=upLabel(id);});
+  upsOf(id).forEach(u=>{const b=root.querySelector('[data-up="'+u.key+'"] .bar i');if(b)b.style.width=Math.round(u.p*100)+"%";});
+}
+// Ajoute des images ou des vidéos à un post (plusieurs : carrousel). Avec replace, le fichier remplace ce visuel.
+let upChain=Promise.resolve();
+function addFiles(id,files,opt={}){
+  if(!canArrange){setStatus("Votre accès ne permet pas d'ajouter des visuels.",true);return;}
+  const items=[];
+  for(const f of files){
+    const kind=kindOf(f);
+    if(!kind){setStatus("« "+f.name+" » n'est ni une image ni une vidéo.",true);continue;}
+    if(kind==="video"&&f.size>MAX_VIDEO){setStatus("« "+f.name+" » dépasse "+sizeOf(MAX_VIDEO)+" : exportez la vidéo en 1080p (MP4) pour l'alléger.",true);continue;}
+    items.push({key:newToken(),file:f,name:f.name,kind,p:0,preview:null,replace:opt.replace||null});
+    if(opt.replace)break;
+  }
+  if(!items.length)return;
+  ups.set(id,[...upsOf(id),...items]); rerender();
+  const run=async()=>{
+    let ok=0, vids=0, warn=null;
+    for(const it of items){
+      const res=await sendItem(id,it).catch(e=>{setStatus(errMsg(e),true);return null;});
+      if(res&&res.tile){putTile(res.tile);ok++;if(it.kind==="video")vids++;if(it.warn||res.warning)warn=it.warn||res.warning;}
+      const left=upsOf(id).filter(x=>x!==it); if(left.length)ups.set(id,left);else ups.delete(id);
+      if(it.preview)URL.revokeObjectURL(it.preview);
+      rerender();
+    }
+    if(ok){
+      const t=tiles.find(x=>x.id===id), n=t?slidesOf(t).length:0;
+      let msg=opt.replace?"Visuel remplacé.":ok===1?(vids?(warn?"Vidéo envoyée.":"Vidéo ajoutée : elle se lit directement dans le post."):"Image ajoutée."):ok+" visuels ajoutés.";
+      if(!opt.replace&&n>1)msg+=" Ce post est un carrousel de "+n+" visuels.";
+      setStatus(warn?msg+" "+warn:msg,!!warn);
+    }
+  };
+  upChain=upChain.then(run,run);
+  return upChain;
+}
+function removeSlide(id,sid){
+  const t=tiles.find(x=>x.id===id); if(!t)return;
+  t.slides=slidesOf(t).filter(x=>x.id!==sid); t.media=t.slides[0]||null; rmAsk=null; rerender();
+  return write(()=>api("slides/"+sid+"/delete")).then(res=>{if(res&&res.tile){putTile(res.tile);rerender();setStatus("Visuel retiré.");}});
+}
+function orderSlides(id,ids){
+  const t=tiles.find(x=>x.id===id); if(!t)return;
+  const by={}; slidesOf(t).forEach(x=>{by[x.id]=x;});
+  t.slides=ids.map(i=>by[i]).filter(Boolean); t.media=t.slides[0]||null; rerender();
+  return write(()=>api("tiles/"+id+"/slides/order",{body:{ids}})).then(res=>{if(res&&res.tile){putTile(res.tile);rerender();}});
+}
+let pickFor=null, pickReplace=null;
+function pick(id,replace){pickFor=id;pickReplace=replace||null;const p=$("picker");p.multiple=!replace;p.click();}
+$("picker").addEventListener("change",e=>{const fs=[...e.target.files];e.target.value="";if(fs.length&&pickFor)addFiles(pickFor,fs,{replace:pickReplace});});
+
+/* ---------- visionneuse : image, carrousel ou vidéo, comme sur Instagram ---------- */
+let vIdx=0, rmAsk=null, viewerGo=null;
+const viewerKey=t=>{const sl=slidesOf(t);if(sl.length)return t.id+"|"+sl.map(x=>x.id+":"+x.full).join(",");const u=upsOf(t.id).find(x=>x.preview);return t.id+"|"+(u?u.preview:"vide")+"|"+t.kind+"|"+t.subject;};
+function viewerHtml(t){
+  const sl=slidesOf(t), n=sl.length, key=esc(viewerKey(t));
+  if(!n){
+    const u=upsOf(t.id).find(x=>x.preview);
+    const inner=u?`<img alt="" src="${esc(u.preview)}">`:t.kind==="client"?`<div class="ph"><span class="kicker">${esc(clientLabel())}</span><span class="subj">${esc(t.subject)}</span></div>`:`<div class="ph"><span class="subj">${esc(t.subject)}</span><span>Pas encore de visuel</span></div>`;
+    return `<div class="preview ${!u&&t.kind==="client"?"client":""}" id="viewer" data-key="${key}">${inner}</div>`;
+  }
+  const r0=sl[0].w&&sl[0].h?sl[0].w/sl[0].h:.75, r=Math.min(1.91,Math.max(.5625,r0));
+  const label=n>1?"Carrousel de "+n+" visuels":sl[0].type==="video"?"Vidéo":"Visuel";
+  return `<div class="viewer${n>1?" multi":""}" id="viewer" data-key="${key}" tabindex="0" role="region" aria-roledescription="carrousel" aria-label="${label}" style="--vr:${r.toFixed(4)}">
+    <div class="track" id="track">${sl.map((x,i)=>`<div class="slide" role="group" aria-label="${i+1} sur ${n}">${x.type==="video"?`<video controls playsinline preload="none" poster="${esc(x.full)}" src="${esc(x.video)}"></video>`:`<img alt="" decoding="async" ${i<2?"src":"data-src"}="${esc(x.full)}">`}</div>`).join("")}</div>
+    ${n>1?`<button class="vnav prev" id="vprev" type="button" aria-label="Visuel précédent">‹</button><button class="vnav next" id="vnext" type="button" aria-label="Visuel suivant">›</button><span class="vcount" id="vcount" aria-hidden="true">1 / ${n}</span><div class="vdots" id="vdots">${sl.map((_,i)=>`<button type="button" data-go="${i}" aria-label="Visuel ${i+1}"></button>`).join("")}</div>`:""}
+    <a class="vzoom" id="vzoom" href="${esc(sl[0].type==="video"?sl[0].video:sl[0].full)}" target="_blank" rel="noopener" title="Ouvrir en grand" aria-label="Ouvrir en grand">⤢</a>
+  </div>`;
+}
+function actsHtml(t){
+  const sl=slidesOf(t), n=sl.length; if(!n)return"";
+  const i=Math.min(vIdx,n-1), x=sl[i];
+  return `<span class="meta">${n>1?`Visuel <b>${i+1}</b> sur ${n}`:x.type==="video"?"La vidéo":"Le visuel"}</span>`+(rmAsk===x.id
+    ?`<button class="btn danger sm" type="button" data-act="rmyes">Oui, retirer</button><button class="btn ghost sm" type="button" data-act="rmno">Annuler</button>`
+    :`<button class="btn ghost sm" type="button" data-act="rep">Remplacer</button><button class="btn ghost sm" type="button" data-act="rm">Retirer</button>`);
+}
+function stripHtml(t){
+  const sl=slidesOf(t), up=upsOf(t.id), any=sl.length+up.length, cur=Math.min(vIdx,Math.max(0,sl.length-1));
+  const help=any
+    ?(canManage?"Glisse d'autres images ou vidéos ici pour les ajouter. Fais glisser les miniatures pour changer l'ordre, ou dépose un fichier sur une miniature pour la remplacer."
+               :"Glissez d'autres images ou vidéos ici pour les ajouter. Faites glisser les miniatures pour changer l'ordre, ou déposez un fichier sur une miniature pour la remplacer.")
+    :(canManage?"Glisse ici une image, plusieurs images (carrousel) ou une vidéo, ou clique sur +.":"Glissez ici une image, plusieurs images (carrousel) ou une vidéo, ou cliquez sur +.");
+  return `${sl.length?`<div class="row slideacts" id="slideacts">${actsHtml(t)}</div>`:""}
+    <div class="strip" id="strip">${sl.map((x,i)=>`<button class="sthumb${i===cur?" cur":""}" type="button" draggable="true" data-sid="${x.id}" aria-label="Voir le visuel ${i+1}${x.name?" ("+esc(x.name)+")":""}"><img alt="" src="${esc(x.thumb||x.full)}" loading="lazy" decoding="async"><span class="n">${i+1}</span>${x.type==="video"?'<span class="vb" aria-hidden="true">▶</span>':""}</button>`).join("")}${up.map(u=>`<span class="sthumb up" data-up="${u.key}">${u.preview?`<img alt="" src="${esc(u.preview)}">`:""}<span class="bar"><i style="width:${Math.round(u.p*100)}%"></i></span><span class="spin"></span></span>`).join("")}<button class="sadd" id="sadd" type="button" title="Ajouter des images ou des vidéos" aria-label="Ajouter des images ou des vidéos">+</button></div>
+    <p class="meta" style="margin:0">${help}</p>`;
+}
+function wireViewer(t){
+  viewerGo=null;
+  const v=$("viewer"), tr=$("track"); if(!v||!tr)return;
+  const slides=[...tr.children], n=slides.length, sl=slidesOf(t);
+  const load=i=>{const im=slides[i]&&slides[i].querySelector("img[data-src]");if(im){im.src=im.dataset.src;im.removeAttribute("data-src");}};
+  const show=i=>{
+    if(i!==vIdx&&rmAsk)rmAsk=null;
+    vIdx=i; for(let k=i-1;k<=i+1;k++)load(k);
+    if($("vcount"))$("vcount").textContent=(i+1)+" / "+n;
+    $$("#vdots button").forEach((d,k)=>{if(k===i)d.setAttribute("aria-current","true");else d.removeAttribute("aria-current");});
+    if($("vprev"))$("vprev").disabled=i<=0;
+    if($("vnext"))$("vnext").disabled=i>=n-1;
+    const x=sl[i]; if(x&&$("vzoom"))$("vzoom").href=x.type==="video"?x.video:x.full;
+    slides.forEach((s,k)=>{const vd=s.querySelector("video");if(vd&&k!==i&&!vd.paused)vd.pause();});
+    $$("#strip .sthumb[data-sid]").forEach((b,k)=>b.classList.toggle("cur",k===i));
+    const a=$("slideacts"); if(a)a.innerHTML=actsHtml(t);
+  };
+  const go=i=>{i=Math.max(0,Math.min(n-1,i));tr.scrollTo({left:i*tr.clientWidth,behavior:reduceMotion()?"auto":"smooth"});if(!tr.clientWidth)show(i);};
+  viewerGo=go;
+  let raf=0;
+  tr.addEventListener("scroll",()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const i=Math.round(tr.scrollLeft/Math.max(1,tr.clientWidth));if(i!==vIdx)show(i);});},{passive:true});
+  if($("vprev"))$("vprev").onclick=()=>go(vIdx-1);
+  if($("vnext"))$("vnext").onclick=()=>go(vIdx+1);
+  $$("#vdots button").forEach(d=>{d.onclick=()=>go(+d.dataset.go);});
+  v.addEventListener("keydown",e=>{if(e.target.tagName==="VIDEO")return;if(e.key==="ArrowLeft"){e.preventDefault();go(vIdx-1);}else if(e.key==="ArrowRight"){e.preventDefault();go(vIdx+1);}});
+  const start=Math.min(vIdx,n-1); show(start);
+  if(start)requestAnimationFrame(()=>{tr.scrollLeft=start*tr.clientWidth;});
+}
+// Remet la visionneuse en place sans la redessiner si ses visuels n'ont pas changé (une vidéo en cours continue).
+function mountViewer(t,keep){
+  const slot=$("vslot"); if(!slot)return;
+  if(keep){const tr=keep.querySelector(".track"), x=tr?tr.scrollLeft:0;slot.replaceWith(keep);if(tr)tr.scrollLeft=x;return;}
+  slot.insertAdjacentHTML("afterend",viewerHtml(t)); slot.remove(); wireViewer(t);
+}
 
 /* ---------- fiche d'un post ---------- */
 let openId=null, confirmDel=false;
-function openSheet(id){openId=id;confirmDel=false;fillSheet(id,false);if(!$("dlg").open)$("dlg").showModal();}
+function openSheet(id){if(id!==openId){vIdx=0;rmAsk=null;}openId=id;confirmDel=false;fillSheet(id,false);if(!$("dlg").open)$("dlg").showModal();}
 $("close").onclick=()=>$("dlg").close();
-$("dlg").addEventListener("close",()=>{openId=null;});
+$("dlg").addEventListener("close",()=>{openId=null;$$("#sheet video").forEach(v=>v.pause());});
 $("dlg").addEventListener("click",e=>{if(e.target===$("dlg"))$("dlg").close();});
 
 function fillSheet(id,refresh){
@@ -421,14 +560,12 @@ function fillSheet(id,refresh){
   // pendant une saisie, ne pas écraser les champs en cours
   const ae=root.activeElement;
   if(refresh&&ae&&$("sheet").contains(ae)&&(ae.tagName==="TEXTAREA"||/^(text|url|date)$/.test(ae.type||"")))return;
-  const has=!!fullUrl(t.media);
-  const prev=has?`<img alt="" src="${esc(fullUrl(t.media))}">`:t.kind==="client"?`<div class="ph"><span class="kicker">${esc(clientLabel())}</span><span class="subj">${esc(t.subject)}</span></div>`:`<div class="ph"><span class="subj">${esc(t.subject)}</span><span>Pas encore de visuel</span></div>`;
+  const old=$("viewer"), keep=old&&old.dataset.key===viewerKey(t)?old:null;
   const others=todoList().filter(x=>x.id!==id);
   $("sheet").innerHTML=`
-  <div class="col">
-    <div class="preview ${!has&&t.kind==="client"?"client":""}" id="drop">${prev}</div>
-    ${canArrange?`<div class="row"><button class="btn ghost sm" id="pick" type="button">${has?"Remplacer":"Ajouter un visuel"}</button>${has&&canManage?'<button class="btn danger sm" id="rm" type="button">Retirer</button>':""}</div>
-    <p class="meta" style="margin:0">${t.media&&t.media.type==="video"?"Vidéo : le post affiche une image extraite.":"Vous pouvez aussi glisser un fichier sur l'aperçu."}</p>`:""}
+  <div class="col media" id="mediacol">
+    <div id="vslot"></div>
+    ${canArrange?stripHtml(t):""}
   </div>
   <div class="col">
     <div>
@@ -447,8 +584,8 @@ function fillSheet(id,refresh){
         ${Object.entries(FMT).map(([v,l])=>`<label><input type="radio" name="fformat" value="${v}" ${formatOf(t)===v?"checked":""}> ${l}</label>`).join("")}
       </div>
     </div>`:(formatOf(t)?`<p class="meta" style="margin:0">Format : ${FMT[formatOf(t)]}</p>`:"")}
-    ${formatOf(t)==="single"?"":`<div class="field">
-      <span class="lab">${linkInfo(t).lab}</span>
+    ${formatOf(t)==="single"||(!canManage&&!t.folder)?"":`<div class="field">
+      <span class="lab">${linkInfo(t).lab}${canManage?" (facultatif)":""}</span>
       ${t.folder?`<a class="foldercard" href="${esc(t.folder)}" target="_blank" rel="noopener">${linkInfo(t).big}<span>${linkInfo(t).label}</span></a>`:(canManage?"":'<span class="meta">Aucun lien ajouté.</span>')}
       ${canManage?`<input id="ffolder" type="url" placeholder="${linkInfo(t).ph}" value="${esc(t.folder||"")}" aria-label="${linkInfo(t).lab}">`:""}
     </div>`}
@@ -464,6 +601,7 @@ function fillSheet(id,refresh){
     </div>`}
     ${canManage?`<div class="confirm" id="delzone">${confirmDel?'Supprimer ce post et son visuel ? <button class="btn danger sm" id="delyes" type="button">Oui, supprimer</button><button class="btn ghost sm" id="delno" type="button">Annuler</button>':'<button class="btn danger sm" id="del" type="button">Supprimer le post</button>'}</div>`:""}
   </div>`;
+  mountViewer(t,keep);
   wireSheet(t);
 }
 function patchTile(id,patch){
@@ -479,14 +617,42 @@ async function saveReview(id){
   if($("rsave"))$("rsave").disabled=false;
   return res;
 }
+// Colonne des visuels : ajouter (bouton + ou fichiers glissés), remplacer, retirer, changer l'ordre.
+let sDrag=null;
+function wireMedia(t){
+  const id=t.id, col=$("mediacol"), sl=slidesOf(t);
+  const cur=()=>sl[Math.min(vIdx,sl.length-1)];
+  if($("sadd"))$("sadd").onclick=()=>pick(id);
+  const acts=$("slideacts");
+  if(acts)acts.addEventListener("click",e=>{
+    const b=e.target.closest("[data-act]"); if(!b)return; const x=cur(); if(!x)return;
+    const a=b.dataset.act;
+    if(a==="rep")pick(id,x.id);
+    else if(a==="rm"){rmAsk=x.id;acts.innerHTML=actsHtml(t);}
+    else if(a==="rmno"){rmAsk=null;acts.innerHTML=actsHtml(t);}
+    else if(a==="rmyes")removeSlide(id,x.id);
+  });
+  col.addEventListener("dragover",e=>{if(hasFiles(e)){e.preventDefault();e.dataTransfer.dropEffect="copy";col.classList.add("file-over");}});
+  col.addEventListener("dragleave",e=>{if(!col.contains(e.relatedTarget))col.classList.remove("file-over");});
+  col.addEventListener("drop",e=>{col.classList.remove("file-over");if(!hasFiles(e))return;e.preventDefault();const fs=[...e.dataTransfer.files];if(fs.length)addFiles(id,fs);});
+  $$("#strip .sthumb[data-sid]").forEach((el,i)=>{
+    const sid=el.dataset.sid;
+    el.addEventListener("click",()=>{if(viewerGo)viewerGo(i);});
+    el.addEventListener("dragstart",e=>{sDrag=sid;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain","visuel:"+sid);el.classList.add("dragging");});
+    el.addEventListener("dragend",()=>{sDrag=null;el.classList.remove("dragging");$$(".sthumb.over").forEach(x=>x.classList.remove("over"));});
+    el.addEventListener("dragover",e=>{if(hasFiles(e)||(sDrag&&sDrag!==sid)){e.preventDefault();e.stopPropagation();el.classList.add("over");}});
+    el.addEventListener("dragleave",()=>el.classList.remove("over"));
+    el.addEventListener("drop",e=>{
+      e.preventDefault(); e.stopPropagation(); el.classList.remove("over"); col.classList.remove("file-over");
+      if(hasFiles(e)){const f=e.dataTransfer.files[0];if(f)addFiles(id,[f],{replace:sid});return;}
+      if(sDrag&&sDrag!==sid){const ids=sl.map(x=>x.id),from=ids.indexOf(sDrag);ids.splice(from,1);ids.splice(i,0,sDrag);vIdx=i;orderSlides(id,ids);}
+      sDrag=null;
+    });
+  });
+}
 function wireSheet(t){
   const id=t.id, on=(i,ev,fn)=>{const el=$(i);if(el)el.addEventListener(ev,fn);};
-  on("pick","click",()=>{pickFor=id;$("picker").click();});
-  on("rm","click",()=>patchTile(id,{media:null}));
-  const drop=$("drop");
-  if(canArrange&&drop){drop.addEventListener("dragover",e=>{if(hasFiles(e)){e.preventDefault();drop.style.outline="3px dashed var(--rose)";}});
-    drop.addEventListener("dragleave",()=>drop.style.outline="");
-    drop.addEventListener("drop",e=>{e.preventDefault();drop.style.outline="";const f=e.dataTransfer.files[0];if(f)attachFile(id,f);});}
+  if(canArrange)wireMedia(t);
   on("fdate","change",e=>{if(e.target.value)patchTile(id,{date:e.target.value});});
   on("fsubj","change",e=>{const v=e.target.value.trim();if(v&&v!==t.subject)patchTile(id,{subject:v});});
   on("fsubj","keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.target.blur();}});
@@ -533,9 +699,9 @@ function wireFeed(){
   $("ownerbar").hidden=!canManage;
   const vh=$("viewerhint"), touch=matchMedia("(hover: none) and (pointer: coarse)").matches;
   vh.hidden=false;
-  vh.textContent=canManage?"Glisse une image ou une vidéo sur un post, fais glisser un post pour le déplacer, clique pour ouvrir sa fiche."
+  vh.textContent=canManage?"Glisse une ou plusieurs images (carrousel) ou une vidéo sur un post, fais glisser un post pour le déplacer, clique pour ouvrir sa fiche."
     :touch?"Touchez une publication pour la valider ou laisser une remarque."
-    :canArrange?"Cliquez sur une publication pour la valider ou laisser une remarque. Vous pouvez aussi glisser un visuel sur un post, ou faire glisser un post pour changer l'ordre."
+    :canArrange?"Cliquez sur une publication pour la valider ou laisser une remarque. Vous pouvez aussi glisser des images ou une vidéo sur un post, ou faire glisser un post pour changer l'ordre."
     :"Cliquez sur une publication pour la valider ou laisser une remarque.";
   if(!canManage)return;
   $("r34").onclick=()=>saveSetting({ratio:"3/4"});

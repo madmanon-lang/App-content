@@ -2,7 +2,7 @@
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.0.0
+Stable tag: 2.1.0
 License: GPLv2 or later
 
 Espace client aux couleurs de M.AD : questionnaire de démarrage, stratégie, calendrier, feed Instagram à valider et statistiques.
@@ -11,6 +11,7 @@ Espace client aux couleurs de M.AD : questionnaire de démarrage, stratégie, ca
 
 * Un espace par client, qui ne voit que le sien. Deux types d'espace : « Maison d'édition » (Feed à valider, Calendrier) ou « Client local » (Questionnaire, Stratégie, Calendrier, Feed à valider, Statistiques). Les onglets s'ajustent client par client.
 * Feed à valider : grille façon profil Instagram, validation en un clic, remarques, glisser-déposer. La fiche se ferme quand on clique sur « Enregistrer ».
+* Carrousels et vidéos : chaque post contient ses images (carrousel) ou sa vidéo, visibles directement dans sa fiche. Vidéos jusqu'à 300 Mo, envoyées en plusieurs morceaux.
 * Import Excel ou CSV des posts (modèle fourni), sans doublons à la réimportation.
 * Calendrier mensuel des posts. Sur téléphone, il s'affiche en liste.
 * Questionnaire de démarrage à remplir en plusieurs fois, avec enregistrement automatique.
@@ -35,6 +36,10 @@ Espace client aux couleurs de M.AD : questionnaire de démarrage, stratégie, ca
 * Les polices Archivo, Libre Caslon Text et Beth Ellen sont sous licence SIL Open Font License (voir assets/fonts).
 
 == Changelog ==
+
+= 2.1.0 =
+* Carrousels de plusieurs images et vidéos lisibles directement dans la fiche du post (plus besoin de lien Drive).
+* Ajout de plusieurs fichiers d'un coup, ordre des visuels par glisser-déposer, remplacement et retrait d'un visuel.
 
 = 2.0.0 =
 * Espaces clients par type, avec onglets : questionnaire, stratégie, calendrier, feed, statistiques.

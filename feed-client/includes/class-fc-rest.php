@@ -10,7 +10,8 @@ defined( 'ABSPATH' ) || exit;
 class FC_REST {
 
 	const NS        = 'feed-client/v1';
-	const MAX_BYTES = 15728640; // 15 Mo : les visuels sont déjà réduits dans le navigateur avant l'envoi.
+	const MAX_BYTES = 15728640; // 15 Mo : les images sont déjà réduites dans le navigateur avant l'envoi.
+	const MAX_VIDEO = 314572800; // 300 Mo : une vidéo est envoyée telle quelle, en morceaux.
 
 	public static function init() {
 		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
@@ -40,7 +41,9 @@ class FC_REST {
 		$r( '/feeds/(?P<feed>\d+)/stats', 'POST', 'save_stats' );
 		$r( '/tiles/(?P<tile>\d+)', 'POST', 'update_tile' );
 		$r( '/tiles/(?P<tile>\d+)/delete', 'POST', 'delete_tile' );
-		$r( '/tiles/(?P<tile>\d+)/media', 'POST', 'upload_media' );
+		$r( '/tiles/(?P<tile>\d+)/slides', 'POST', 'upload_slide' );
+		$r( '/tiles/(?P<tile>\d+)/slides/order', 'POST', 'order_slides' );
+		$r( '/slides/(?P<slide>\d+)/delete', 'POST', 'delete_slide' );
 		$r( '/tiles/(?P<tile>\d+)/review', 'POST', 'save_review' );
 	}
 
@@ -212,13 +215,13 @@ class FC_REST {
 			return self::deny();
 		}
 		$f = self::tile_fields( $p, $c['manage'] );
-		if ( $c['manage'] && array_key_exists( 'media', $p ) && null === $p['media'] ) {
-			FC_DB::delete_media( (int) $c['tile']->media_id );
-			$f['media_id']   = null;
-			$f['media_type'] = null;
-			$f['media_name'] = null;
-		}
 		FC_DB::update_tile( (int) $c['tile']->id, $f );
+		if ( $c['manage'] && array_key_exists( 'media', $p ) && null === $p['media'] ) {
+			foreach ( FC_DB::slides_of( (int) $c['tile']->id ) as $s ) {
+				FC_DB::delete_slide( $s );
+			}
+			FC_DB::sync_cover( (int) $c['tile']->id );
+		}
 		return array(
 			'tile'    => FC_DB::tile_js( FC_DB::tile( (int) $c['tile']->id ) ),
 			'version' => FC_DB::bump( $c['feed']->id ),
@@ -302,7 +305,54 @@ class FC_REST {
 		return (int) $att;
 	}
 
-	public static function upload_media( WP_REST_Request $req ) {
+	/* ---------- visuels d'un post : images (carrousel) et vidéos ---------- */
+
+	/** Dossier des envois en cours, fermé au public. */
+	private static function tmp_dir() {
+		$up = wp_upload_dir( null, false );
+		if ( ! empty( $up['error'] ) ) {
+			return new WP_Error( 'fc_upload', "Le dossier des fichiers du site n'est pas accessible.", array( 'status' => 500 ) );
+		}
+		$dir = trailingslashit( $up['basedir'] ) . 'fc-tmp';
+		if ( ! is_dir( $dir ) ) {
+			wp_mkdir_p( $dir );
+			file_put_contents( $dir . '/index.php', "<?php // Silence.\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			file_put_contents( $dir . '/.htaccess', "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		}
+		if ( ! is_dir( $dir ) || ! wp_is_writable( $dir ) ) {
+			return new WP_Error( 'fc_upload', "Le dossier des fichiers du site n'est pas accessible en écriture.", array( 'status' => 500 ) );
+		}
+		return $dir;
+	}
+
+	/** Supprime les envois abandonnés depuis plus d'un jour. */
+	private static function sweep_tmp( $dir ) {
+		foreach ( (array) glob( $dir . '/*.part' ) as $f ) {
+			if ( $f && filemtime( $f ) < time() - DAY_IN_SECONDS ) {
+				wp_delete_file( $f );
+			}
+		}
+	}
+
+	/** Extension d'une vidéo d'après son contenu (MP4, MOV ou WebM), ou null. */
+	private static function video_ext( $path ) {
+		$h = file_get_contents( $path, false, null, 0, 12 ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		if ( ! is_string( $h ) || strlen( $h ) < 12 ) {
+			return null;
+		}
+		if ( 'ftyp' === substr( $h, 4, 4 ) ) {
+			return 'qt  ' === substr( $h, 8, 4 ) ? 'mov' : 'mp4';
+		}
+		return "\x1A\x45\xDF\xA3" === substr( $h, 0, 4 ) ? 'webm' : null;
+	}
+
+	/**
+	 * Ajoute un visuel à un post. Le fichier arrive en morceaux (offset, total) : une vidéo
+	 * de plusieurs centaines de Mo passe même si l'hébergement limite la taille d'un envoi.
+	 * Les images sont déjà réduites dans le navigateur et tiennent en un seul morceau.
+	 * Avec « replace », le nouveau visuel prend la place d'un visuel existant.
+	 */
+	public static function upload_slide( WP_REST_Request $req ) {
 		$c = self::tile_ctx( $req['tile'] );
 		if ( is_wp_error( $c ) ) {
 			return $c;
@@ -310,37 +360,227 @@ class FC_REST {
 		if ( ! $c['arrange'] ) {
 			return self::deny();
 		}
+		$tile_id = (int) $c['tile']->id;
+		$token   = (string) $req->get_param( 'token' );
+		$offset  = (int) $req->get_param( 'offset' );
+		$total   = (int) $req->get_param( 'total' );
+		$type    = 'video' === $req->get_param( 'type' ) ? 'video' : 'image';
+		$name    = mb_substr( sanitize_text_field( (string) $req->get_param( 'name' ) ), 0, 250 );
+		if ( ! preg_match( '/^[a-z0-9]{16,40}$/', $token ) || $offset < 0 || $total <= 0 ) {
+			return new WP_Error( 'fc_upload', "L'envoi a échoué.", array( 'status' => 400 ) );
+		}
+		if ( $total > ( 'video' === $type ? self::MAX_VIDEO : self::MAX_BYTES ) ) {
+			return new WP_Error(
+				'fc_too_large',
+				'video' === $type ? 'Cette vidéo dépasse ' . size_format( self::MAX_VIDEO ) . '. Exportez-la en 1080p (MP4) pour l’alléger.' : 'Cette image est trop lourde.',
+				array( 'status' => 413 )
+			);
+		}
 		$files = $req->get_file_params();
-		$type  = 'video' === $req->get_param( 'type' ) ? 'video' : 'image';
-		$name  = mb_substr( sanitize_text_field( (string) $req->get_param( 'name' ) ), 0, 250 );
-		$att   = self::store_upload( $files['file'] ?? null, (int) $c['tile']->id, $c['feed']->id, $name );
+		$chunk = $files['chunk'] ?? null;
+		if ( empty( $chunk['tmp_name'] ) || UPLOAD_ERR_OK !== $chunk['error'] ) {
+			$big = $chunk && in_array( $chunk['error'], array( UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE ), true );
+			return new WP_Error( $big ? 'too_large' : 'fc_upload', $big ? 'Fichier trop lourd.' : "L'envoi a échoué.", array( 'status' => $big ? 413 : 400 ) );
+		}
+		$dir = self::tmp_dir();
+		if ( is_wp_error( $dir ) ) {
+			return $dir;
+		}
+		$part = $dir . '/' . get_current_user_id() . '-' . $tile_id . '-' . $token . '.part';
+		if ( 0 === $offset ) {
+			self::sweep_tmp( $dir );
+			if ( file_exists( $part ) ) {
+				wp_delete_file( $part );
+			}
+		}
+		clearstatcache( true, $part );
+		$have = file_exists( $part ) ? (int) filesize( $part ) : 0;
+		$len  = (int) filesize( $chunk['tmp_name'] );
+		if ( $offset + $len === $have && $offset < $have ) {
+			// Morceau déjà reçu : le navigateur le renvoie après une coupure, on ne l'ajoute pas deux fois.
+			$len = 0;
+		} elseif ( $offset !== $have ) {
+			return new WP_Error( 'fc_chunk', "L'envoi a été interrompu. Réessayez.", array( 'status' => 409 ) );
+		}
+		if ( $len ) {
+			$in  = fopen( $chunk['tmp_name'], 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			$out = fopen( $part, 'ab' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			$ok  = $in && $out && false !== stream_copy_to_stream( $in, $out );
+			if ( $in ) {
+				fclose( $in ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			}
+			if ( $out ) {
+				fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			}
+			if ( ! $ok ) {
+				return new WP_Error( 'fc_upload', "L'envoi a échoué : l'espace disque de l'hébergement est peut-être plein.", array( 'status' => 500 ) );
+			}
+			clearstatcache( true, $part );
+			$have = (int) filesize( $part );
+		}
+		if ( $have > $total ) {
+			wp_delete_file( $part );
+			return new WP_Error( 'fc_chunk', "L'envoi a été interrompu. Réessayez.", array( 'status' => 409 ) );
+		}
+		if ( $have < $total ) {
+			return array( 'received' => $have );
+		}
+
+		// Fichier complet : vérification du contenu, puis rangement dans la médiathèque.
+		$title = $name ? $name : $c['tile']->subject;
+		if ( 'video' === $type ) {
+			$ext   = self::video_ext( $part );
+			$mimes = array(
+				'mp4'  => 'video/mp4',
+				'mov'  => 'video/quicktime',
+				'webm' => 'video/webm',
+			);
+			if ( ! $ext ) {
+				wp_delete_file( $part );
+				return new WP_Error( 'fc_bad_file', "Ce fichier n'est pas une vidéo MP4, MOV ou WebM.", array( 'status' => 400 ) );
+			}
+		} else {
+			$info  = @getimagesize( $part ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+			$types = array(
+				IMAGETYPE_JPEG => 'jpg',
+				IMAGETYPE_PNG  => 'png',
+				IMAGETYPE_WEBP => 'webp',
+			);
+			if ( ! $info || ! isset( $types[ $info[2] ] ) ) {
+				wp_delete_file( $part );
+				return new WP_Error( 'fc_bad_file', "Ce fichier n'est pas une image JPG, PNG ou WebP.", array( 'status' => 400 ) );
+			}
+			$ext   = $types[ $info[2] ];
+			$mimes = array(
+				'jpg'  => 'image/jpeg',
+				'png'  => 'image/png',
+				'webp' => 'image/webp',
+			);
+		}
+		$att = self::sideload( $part, 'feed-' . strtolower( wp_generate_password( 20, false, false ) ) . '.' . $ext, $mimes, $title, $tile_id, $c['feed']->id );
 		if ( is_wp_error( $att ) ) {
 			return $att;
 		}
-		$old = (int) $c['tile']->media_id;
-		$f   = array(
-			'media_id'   => $att,
-			'media_type' => $type,
-			'media_name' => $name,
-		);
+
+		$warning = null;
+		$poster  = null;
 		if ( 'video' === $type ) {
-			$f['fmt'] = 'reel';
+			if ( ! empty( $files['poster'] ) ) {
+				$poster = self::store_upload( $files['poster'], $tile_id, $c['feed']->id, $title );
+			}
+			if ( ! $poster || is_wp_error( $poster ) ) {
+				$poster  = null;
+				$warning = 'La vidéo est en ligne, mais sans image de couverture.';
+			}
 		}
-		FC_DB::update_tile( (int) $c['tile']->id, $f );
-		if ( $old && $old !== $att ) {
-			FC_DB::delete_media( $old );
+
+		$fields = array(
+			'att_id'    => $att,
+			'poster_id' => $poster,
+			'type'      => $type,
+			'name'      => $name,
+		);
+		$old    = (int) $req->get_param( 'replace' ) ? FC_DB::slide( (int) $req->get_param( 'replace' ) ) : null;
+		if ( $old && (int) $old->tile_id === $tile_id ) {
+			$fields['pos'] = (float) $old->pos;
+			FC_DB::delete_slide( $old );
 		}
+		FC_DB::add_slide( $tile_id, $fields );
+		FC_DB::sync_cover( $tile_id );
 		FC_Notify::record(
 			$c['feed'],
 			'upload',
 			array(
-				'tile'    => (int) $c['tile']->id,
+				'tile'    => $tile_id,
 				'subject' => $c['tile']->subject,
 				'date'    => $c['tile']->pdate,
 			)
 		);
 		return array(
+			'tile'    => FC_DB::tile_js( FC_DB::tile( $tile_id ) ),
+			'warning' => $warning,
+			'version' => FC_DB::bump( $c['feed']->id ),
+		);
+	}
+
+	/** Range un fichier complet dans la médiathèque (seule la miniature de 640 px est générée pour une image). */
+	private static function sideload( $path, $filename, $mimes, $title, $tile_id, $feed_id ) {
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		$only_grid = function () {
+			return array(
+				'fc_grid' => array(
+					'width'  => 640,
+					'height' => 0,
+					'crop'   => false,
+				),
+			);
+		};
+		add_filter( 'intermediate_image_sizes_advanced', $only_grid, 999 );
+		$att = media_handle_sideload(
+			array(
+				'name'     => $filename,
+				'tmp_name' => $path,
+			),
+			0,
+			$title,
+			array(
+				'test_form' => false,
+				'mimes'     => $mimes,
+			)
+		);
+		remove_filter( 'intermediate_image_sizes_advanced', $only_grid, 999 );
+		if ( file_exists( $path ) ) {
+			wp_delete_file( $path );
+		}
+		if ( is_wp_error( $att ) ) {
+			return new WP_Error( 'fc_upload', $att->get_error_message(), array( 'status' => 500 ) );
+		}
+		update_post_meta( $att, '_fc_tile', (int) $tile_id );
+		update_post_meta( $att, '_fc_feed', (int) $feed_id );
+		return (int) $att;
+	}
+
+	/** Nouvel ordre des visuels d'un post (le premier devient la couverture). */
+	public static function order_slides( WP_REST_Request $req ) {
+		$c = self::tile_ctx( $req['tile'] );
+		if ( is_wp_error( $c ) ) {
+			return $c;
+		}
+		if ( ! $c['arrange'] ) {
+			return self::deny();
+		}
+		$p    = self::params( $req );
+		$mine = wp_list_pluck( FC_DB::slides_of( (int) $c['tile']->id ), 'id' );
+		$mine = array_map( 'strval', $mine );
+		$ids  = array_values( array_intersect( array_map( 'strval', (array) ( $p['ids'] ?? array() ) ), $mine ) );
+		// Les visuels absents de la liste (ajoutés entre-temps) restent à la fin.
+		$ids = array_merge( $ids, array_values( array_diff( $mine, $ids ) ) );
+		FC_DB::order_slides( (int) $c['tile']->id, $ids );
+		FC_DB::sync_cover( (int) $c['tile']->id );
+		return array(
 			'tile'    => FC_DB::tile_js( FC_DB::tile( (int) $c['tile']->id ) ),
+			'version' => FC_DB::bump( $c['feed']->id ),
+		);
+	}
+
+	public static function delete_slide( WP_REST_Request $req ) {
+		$s = FC_DB::slide( (int) $req['slide'] );
+		if ( ! $s ) {
+			return new WP_Error( 'fc_not_found', 'Ce visuel a déjà été retiré.', array( 'status' => 404 ) );
+		}
+		$c = self::tile_ctx( (int) $s->tile_id );
+		if ( is_wp_error( $c ) ) {
+			return $c;
+		}
+		if ( ! $c['arrange'] ) {
+			return self::deny();
+		}
+		FC_DB::delete_slide( $s );
+		FC_DB::sync_cover( (int) $s->tile_id );
+		return array(
+			'tile'    => FC_DB::tile_js( FC_DB::tile( (int) $s->tile_id ) ),
 			'version' => FC_DB::bump( $c['feed']->id ),
 		);
 	}
@@ -488,20 +728,21 @@ class FC_REST {
 		$warning = null;
 		$files   = $req->get_file_params();
 		if ( ! empty( $files['file'] ) ) {
-			$type = 'video' === $req->get_param( 'media_type' ) ? 'video' : 'image';
 			$name = mb_substr( sanitize_text_field( (string) $req->get_param( 'media_name' ) ), 0, 250 );
 			$att  = self::store_upload( $files['file'], $id, $c['feed']->id, $name );
 			if ( is_wp_error( $att ) ) {
 				$warning = $att->get_error_message();
 			} else {
-				FC_DB::update_tile(
+				// Les anciennes vidéos de l'artefact n'ont qu'une image extraite : elle est rangée comme une image.
+				FC_DB::add_slide(
 					$id,
 					array(
-						'media_id'   => $att,
-						'media_type' => $type,
-						'media_name' => $name,
+						'att_id' => $att,
+						'type'   => 'image',
+						'name'   => $name,
 					)
 				);
+				FC_DB::sync_cover( $id );
 			}
 		}
 

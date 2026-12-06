@@ -341,7 +341,7 @@ class FC_Admin {
 					</td></tr>
 				<tr><th scope="row">Ce que le client peut faire</th>
 					<td><p>Valider les posts, laisser des remarques, remplir son questionnaire : toujours.</p>
-					<label><input type="checkbox" name="client_arrange" value="1" <?php checked( ! empty( $s['clientArrange'] ) ); ?>> Glisser-déposer : déposer ou remplacer des visuels et changer l’ordre des posts</label>
+					<label><input type="checkbox" name="client_arrange" value="1" <?php checked( ! empty( $s['clientArrange'] ) ); ?>> Glisser-déposer : ajouter, remplacer ou retirer des visuels (images, carrousels, vidéos) et changer l’ordre des posts</label>
 					<p class="description">Ajouter, supprimer ou renommer des posts, la stratégie et les statistiques restent réservés à l’administration.</p></td></tr>
 			</table>
 			<?php submit_button( 'Enregistrer' ); ?>

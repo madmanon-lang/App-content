@@ -13,11 +13,15 @@ Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages
 
 ### Les onglets
 
-- **Feed à valider** : la grille de l'artefact, façon profil Instagram, avec un mois par onglet et la liste « À valider ». Le client valide en un clic, ou demande une modification avec une remarque. « Enregistrer » ferme la fiche. « Publication suivante à valider → » enchaîne les validations.
+- **Feed à valider** : la grille de l'artefact, façon profil Instagram, avec un mois par onglet et la liste « À valider ». Dans la fiche d'un post, le client voit le contenu lui-même : l'image, le carrousel à faire défiler ou la vidéo à lire, sans passer par Drive. Il valide en un clic, ou demande une modification avec une remarque. « Enregistrer » ferme la fiche. « Publication suivante à valider → » enchaîne les validations.
 - **Calendrier** : les posts prévus, mois par mois, avec leur statut (à valider, validé, à modifier). Ajouter un post sur un jour (bouton +) et glisser un post sur un autre jour pour changer sa date, c’est réservé à ton compte. Sur téléphone, le calendrier devient une liste.
 - **Questionnaire de démarrage** : le client répond à son rythme, ses réponses s'enregistrent toutes seules. Il clique ensuite sur « Envoyer le questionnaire ». Tu vois ses réponses dans son espace, même avant l'envoi. Les questions se modifient dans **Espace client → Réglages**.
 - **Stratégie** : tu déposes un PDF, le client le lit dans la page ou le télécharge. Les versions précédentes restent accessibles.
 - **Statistiques** : tu saisis les chiffres du mois. Le client voit les chiffres clés, leur évolution par rapport au mois précédent, une courbe par indicateur et ton commentaire du mois.
+
+### Nouveautés de la version 2.1
+
+- **Carrousels et vidéos visibles directement dans l'espace**, sans lien Drive (voir plus bas).
 
 ### Nouveautés de la version 2
 
@@ -27,6 +31,18 @@ Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages
 - **Notifications par e-mail** quand un client valide, demande une modification, laisse une remarque, dépose un visuel ou envoie son questionnaire.
 - **Design M.AD sombre** : rouge, rose, vert et beige de ta charte, titres en Archivo, textes en Libre Caslon, mots manuscrits en Beth Ellen. Le logo rose de ton thème est repris automatiquement.
 - **Textes côté client au vouvoiement.**
+
+### Carrousels et vidéos
+
+Chaque post contient ses vrais visuels : une image, un carrousel de plusieurs images (des vidéos peuvent s'y glisser), ou une vidéo.
+
+- **Ajouter** : glisse un ou plusieurs fichiers sur un post de la grille, ou ouvre sa fiche et clique sur **+**. Plusieurs images d'un coup forment un carrousel, dans l'ordre des fichiers.
+- **Voir** : dans la fiche, on fait défiler le carrousel avec les flèches, les points, le clavier ou le doigt sur téléphone, comme sur Instagram. Les vidéos se lisent directement. Le bouton ⤢ ouvre le visuel en grand dans un nouvel onglet.
+- **Changer l'ordre** : fais glisser les miniatures sous l'aperçu. La première sert de couverture dans la grille.
+- **Remplacer ou retirer un visuel** : affiche-le, puis clique sur **Remplacer** ou **Retirer**. Tu peux aussi déposer un fichier directement sur sa miniature pour le remplacer.
+- **Vidéos** : envoie-les en **MP4** (export Canva, CapCut ou Premiere), jusqu'à 300 Mo. Elles partent en plusieurs morceaux, donc la limite d'envoi de l'hébergement ne bloque pas. Les `.mov` filmés sur iPhone (format HEVC) ne se lisent pas partout, par exemple dans Chrome sous Windows. L'outil te prévient quand ton navigateur ne sait pas lire une vidéo, mais une vidéo qui se lit chez toi peut ne pas se lire chez ton client : le MP4 est le plus sûr.
+- Le lien Drive reste disponible dans la fiche, mais il devient facultatif.
+- Si l'option « Glisser-déposer » est cochée dans les réglages d'un espace, le client peut lui aussi ajouter, remplacer, retirer ou réordonner des visuels.
 
 ### Importer les posts depuis Excel
 
@@ -61,9 +77,10 @@ Plus tard, ces chiffres pourront être remplis automatiquement depuis Metricool.
 
 ### Pourquoi c'est rapide
 
-- La page « Espace client » s'affiche en plein écran, sans le thème ni les scripts des autres extensions. Elle pèse environ 11 Ko compressée, plus le script (26 Ko compressé, gardé en cache par le navigateur) et les visuels.
+- La page « Espace client » s'affiche en plein écran, sans le thème ni les scripts des autres extensions. Elle pèse environ 11 Ko compressée, plus le script (30 Ko compressé, gardé en cache par le navigateur) et les visuels.
 - Toutes les données de l'espace sont incluses dans la page : rien à attendre au premier affichage. Chaque onglet n'est dessiné qu'au moment où on l'ouvre.
-- Les visuels sont réduits dans le navigateur avant l'envoi (1440 px). La grille utilise des miniatures de 640 px qui ne se chargent qu'au défilement.
+- Les images sont réduites dans le navigateur avant l'envoi (1440 px). La grille utilise des miniatures de 640 px qui ne se chargent qu'au défilement.
+- Dans un carrousel, les images se chargent au fur et à mesure qu'on le fait défiler. Une vidéo ne se télécharge que quand on clique sur lecture.
 - Les polices sont fournies avec l'extension : rien n'est chargé depuis Google.
 - Les modifications s'affichent tout de suite et s'enregistrent en arrière-plan. Ce que fait l'autre personne apparaît en moins de 10 secondes.
 
@@ -82,7 +99,7 @@ Plus tard, ces chiffres pourront être remplis automatiquement depuis Metricool.
 | | Toi (admin) | Client |
 |---|---|---|
 | Valider, laisser une remarque, remplir le questionnaire | ✓ | ✓ |
-| Déposer ou remplacer un visuel, réordonner les posts | ✓ | ✓ si l'option est cochée |
+| Ajouter, remplacer, retirer ou réordonner les visuels d'un post, réordonner les posts | ✓ | ✓ si l'option est cochée |
 | Ajouter, supprimer ou dater un post, importer un Excel, supprimer un mois | ✓ | — |
 | Déposer la stratégie, saisir les statistiques | ✓ | — |
 | Voir l'espace d'un autre client | ✓ (menu en haut de l'espace) | — |
@@ -93,7 +110,7 @@ Plus tard, ces chiffres pourront être remplis automatiquement depuis Metricool.
 - **Reprendre les données de l'artefact Claude** : dans l'artefact, clique sur **Exporter pour OVH**. Ensuite, dans **Espace client → Réglages** de l'espace, utilise **Importer depuis l'artefact Claude**.
 - **Afficher l'outil dans le thème** : décoche « Plein écran » dans **Espace client → Réglages**. L'outil reste isolé du thème : ses styles ne bougent pas.
 - **Logo** : le logo rose de ton thème est utilisé par défaut. Tu peux en indiquer un autre dans les réglages.
-- **Fichiers** : les visuels et les PDF sont rangés dans la médiathèque sous un nom aléatoire.
+- **Fichiers** : les images, les vidéos et les PDF sont rangés dans la médiathèque sous un nom aléatoire.
+- **Place sur l'hébergement** : les vidéos prennent de la place. De temps en temps, supprime les mois passés avec le bouton « Supprimer un mois » : leurs fichiers sont effacés avec eux.
 - **Suppression** : supprimer l'extension ne supprime pas les données (tables `wp_fc_*`), pour éviter de les perdre par accident. Supprimer un espace dans les réglages efface tout son contenu.
-- **Vidéos** : seule une image extraite de la vidéo est enregistrée. La vidéo elle-même se partage par le lien du Reel.
 - **Compatibilité** : WordPress 6.2 ou plus récent, PHP 7.4 ou plus récent. L'import Excel demande un navigateur récent (Chrome, Edge, Firefox, ou Safari 16.4 et plus). Sur un navigateur plus ancien, enregistre le fichier en CSV.
