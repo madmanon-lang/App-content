@@ -15,7 +15,8 @@ class FC_Front {
 		add_action( 'wp_head', array( __CLASS__, 'preload_fonts' ), 2 );
 		add_filter( 'script_loader_tag', array( __CLASS__, 'script_tag' ), 10, 2 );
 		add_filter( 'wp_robots', array( __CLASS__, 'robots' ) );
-		add_action( 'wp_login_failed', array( __CLASS__, 'login_failed' ) );
+		add_action( 'wp_login_failed', array( __CLASS__, 'login_failed' ), PHP_INT_MAX ); // après les extensions anti-force brute
+		add_filter( 'rest_pre_dispatch', array( __CLASS__, 'lock_client_profile' ), 10, 3 );
 		add_filter( 'login_redirect', array( __CLASS__, 'login_redirect' ), 10, 3 );
 		add_action( 'admin_init', array( __CLASS__, 'keep_clients_out_of_admin' ) );
 		add_filter( 'show_admin_bar', array( __CLASS__, 'admin_bar' ) );
@@ -60,9 +61,13 @@ class FC_Front {
 
 	/** Mode plein écran : la page est servie sans le thème ni les autres extensions, donc très légère. */
 	public static function maybe_fullscreen() {
+		if ( self::current_has_app() ) {
+			send_frame_options_header(); // l'espace ne peut pas être affiché dans un cadre d'un autre site
+		}
 		if ( ! self::is_fullscreen_request() ) {
 			return;
 		}
+		send_frame_options_header();
 		nocache_headers();
 		$content = self::render( 0, true );
 		include FC_DIR . 'templates/fullscreen.php';
@@ -179,6 +184,7 @@ class FC_Front {
 			),
 			'user'     => array(
 				'name'    => $user->display_name,
+				'author'  => FC_DB::person_name( $user ),
 				'first'   => $user->first_name ? $user->first_name : $user->display_name,
 				'manage'  => $manage,
 				'arrange' => $c['arrange'],
@@ -195,7 +201,8 @@ class FC_Front {
 			'template' => FC_URL . 'assets/modele-import-posts.xlsx',
 			'maxUpload' => (int) wp_max_upload_size(),
 			'maxVideo'  => FC_REST::MAX_VIDEO,
-			'logout'   => wp_logout_url( $base ),
+			'agency'    => FC_DB::agency_label(),
+			'logout'   => html_entity_decode( wp_logout_url( $base ) ), // l'adresse arrive en « &amp; », la page l'échappe elle-même
 			'admin'    => $manage ? admin_url( 'admin.php?page=feed-client&edit=' . $feed_id ) : null,
 			'site'     => $fullscreen ? array(
 				'name' => get_bloginfo( 'name' ),
@@ -276,6 +283,17 @@ class FC_Front {
 		$back = isset( $_POST['redirect_to'] ) ? esc_url_raw( wp_unslash( $_POST['redirect_to'] ) ) : self::page_url(); // phpcs:ignore WordPress.Security.NonceVerification
 		wp_safe_redirect( add_query_arg( 'login', 'failed', $back ) );
 		exit;
+	}
+
+	/**
+	 * Un compte client ne modifie pas son profil par l'API de WordPress (nom affiché, e-mail) :
+	 * son nom apparaît dans les validations et les e-mails de l'agence.
+	 */
+	public static function lock_client_profile( $result, $server, $request ) {
+		if ( null === $result && 'GET' !== $request->get_method() && 0 === strpos( $request->get_route(), '/wp/v2/users' ) && self::is_client() ) {
+			return new WP_Error( 'fc_forbidden', 'Votre accès ne permet pas cette action.', array( 'status' => 403 ) );
+		}
+		return $result;
 	}
 
 	public static function login_redirect( $redirect_to, $requested, $user ) {

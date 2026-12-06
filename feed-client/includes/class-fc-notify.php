@@ -1,6 +1,6 @@
 <?php
 /**
- * Notifications par e-mail : quand un client valide, demande une modification, laisse une remarque,
+ * Notifications par e-mail : quand un client valide, demande une modification, écrit un commentaire,
  * dépose un visuel ou envoie son questionnaire, un récapitulatif part 5 minutes après sa dernière action
  * (un seul e-mail par passage du client, pas un e-mail par clic).
  */
@@ -73,12 +73,15 @@ class FC_Notify {
 			$users = array_unique( array_filter( wp_list_pluck( $events, 'user' ) ) );
 
 			// Pour chaque post, on ne garde que le dernier état (s'il a cliqué « Validé » puis « Modifications », seul le second compte).
-			$reviews = array();
-			$uploads = array();
-			$quiz    = null;
+			$reviews  = array();
+			$uploads  = array();
+			$comments = array();
+			$quiz     = null;
 			foreach ( $events as $e ) {
 				if ( 'review' === $e['type'] ) {
 					$reviews[ $e['tile'] ] = $e;
+				} elseif ( 'comment' === $e['type'] && ( empty( $e['comment'] ) || FC_DB::comment( (int) $e['comment'] ) ) ) {
+					$comments[] = $e; // un commentaire retiré avant l'envoi n'apparaît pas.
 				} elseif ( 'upload' === $e['type'] ) {
 					$uploads[ $e['tile'] ] = $e;
 				} elseif ( 'questionnaire' === $e['type'] ) {
@@ -87,7 +90,6 @@ class FC_Notify {
 			}
 			$ok    = array_filter( $reviews, function ( $e ) { return ! empty( $e['validated'] ); } );
 			$fix   = array_filter( $reviews, function ( $e ) { return empty( $e['validated'] ) && ! empty( $e['changes'] ); } );
-			$notes = array_filter( $reviews, function ( $e ) { return empty( $e['validated'] ) && empty( $e['changes'] ) && '' !== (string) ( $e['remark'] ?? '' ); } );
 
 			$parts = array();
 			if ( $ok ) {
@@ -96,8 +98,8 @@ class FC_Notify {
 			if ( $fix ) {
 				$parts[] = count( $fix ) . ' à modifier';
 			}
-			if ( $notes ) {
-				$parts[] = count( $notes ) . ' remarque' . ( count( $notes ) > 1 ? 's' : '' );
+			if ( $comments ) {
+				$parts[] = count( $comments ) . ' commentaire' . ( count( $comments ) > 1 ? 's' : '' );
 			}
 			if ( $uploads ) {
 				$parts[] = count( $uploads ) . ' visuel' . ( count( $uploads ) > 1 ? 's' : '' );
@@ -114,7 +116,7 @@ class FC_Notify {
 
 			$html = self::section( '✓ Validés', $ok, '#AFA54B' )
 				. self::section( '✎ À modifier', $fix, '#F0A0AF' )
-				. self::section( 'Remarques', $notes, '#FFEBCD' )
+				. self::section( 'Commentaires', $comments, '#FFEBCD' )
 				. self::section( 'Visuels déposés', $uploads, '#FFEBCD' );
 			if ( $quiz ) {
 				$html .= '<h3 style="font:700 15px Arial,sans-serif;margin:22px 0 8px;color:#550F00">Questionnaire de démarrage envoyé</h3><p style="margin:0">'
@@ -152,9 +154,11 @@ class FC_Notify {
 		$li = '';
 		foreach ( $events as $e ) {
 			$d   = ! empty( $e['date'] ) ? self::day( $e['date'] ) : '';
+			$txt = (string) ( $e['remark'] ?? '' );
+			$txt = mb_strlen( $txt ) > 300 ? rtrim( mb_substr( $txt, 0, 300 ) ) . '…' : $txt;
 			$li .= '<li style="padding:8px 0;border-top:1px solid #eadfcd"><strong>' . esc_html( $e['subject'] ?? '' ) . '</strong>'
 				. ( $d ? ' <span style="color:#8a7468">· ' . esc_html( $d ) . '</span>' : '' )
-				. ( ! empty( $e['remark'] ) ? '<br><em>« ' . esc_html( $e['remark'] ) . ' »</em>' : '' ) . '</li>';
+				. ( '' !== $txt ? '<br><em style="white-space:pre-line">« ' . esc_html( $txt ) . ' »</em>' : '' ) . '</li>';
 		}
 		return '<h3 style="font:700 15px Arial,sans-serif;margin:22px 0 8px;color:#550F00"><span style="display:inline-block;width:10px;height:10px;background:' . esc_attr( $color ) . ';margin-right:8px;border:1px solid #411E1E"></span>' . esc_html( $title ) . '</h3><ul style="list-style:none;margin:0;padding:0">' . $li . '</ul>';
 	}

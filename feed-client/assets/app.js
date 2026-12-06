@@ -44,6 +44,7 @@ const SVG={
   folder:'<svg class="ico folder-ico" viewBox="0 0 30 26" aria-hidden="true"><path d="M2 5a3 3 0 0 1 3-3h7l3 3h10a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="var(--folder)"/><path d="M2 9h26v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="#f4cd6b"/></svg>',
   folderBig:'<svg viewBox="0 0 30 26" aria-hidden="true"><path d="M2 5a3 3 0 0 1 3-3h7l3 3h10a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="var(--folder)"/><path d="M2 9h26v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="#f4cd6b"/></svg>'
 };
+SVG.bubble='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>';
 const GLYPH={
   carousel:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3h11a3 3 0 0 1 3 3v11h-2V6a1 1 0 0 0-1-1H7z"/><rect x="3" y="7" width="14" height="14" rx="2.5"/></svg>',
   reel:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>'
@@ -54,7 +55,7 @@ const FMT={carousel:"Carrousel",single:"Post simple",reel:"Reel"};
 const canManage=!!BOOT.user.manage, canArrange=!!BOOT.user.arrange;
 const S=BOOT.state;
 const TABS=(S.space&&S.space.tabs)||["feed"];
-let tiles=S.tiles||[], reviews=obj(S.reviews), settings=S.settings||{};
+let tiles=S.tiles||[], reviews=obj(S.reviews), comments=obj(S.comments), settings=S.settings||{};
 let quiz=S.questionnaire||null, docs=S.docs||[], stats=obj(S.stats);
 let version=S.version||0;
 const now=new Date(), thisMonth=monthKey(now), todayIso=isoOf(now);
@@ -72,6 +73,10 @@ const slidesOf=t=>t.slides||(t.media?[t.media]:[]);
 function formatOf(t){if(t.format)return t.format;const sl=slidesOf(t);if(sl.length>1)return"carousel";if(sl[0]&&sl[0].type==="video")return"reel";return null;}
 function stateOf(t){if(t.kind==="client")return null;const r=reviews[t.id]||{};if(r.validated)return"ok";if(r.changes)return"fix";return fullUrl(t.media)?"todo":null;}
 const todoList=()=>tiles.filter(t=>stateOf(t)==="todo").sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+// Commentaires : une discussion par post. L'agence et le client y écrivent, chacun signé de son nom.
+const ME_ROLE=canManage?"agency":"client", AGENCY=BOOT.agency||"Agence";
+const commentsOf=id=>Array.isArray(comments[id])?comments[id]:[];
+const roleName=r=>r==="agency"?AGENCY:"Client";
 
 /* ---------- échanges avec WordPress ---------- */
 function apiUrl(path,query){
@@ -123,7 +128,7 @@ async function refresh(){
   try{
     const d=await api("feeds/"+ID,{method:"GET",query:{since:version}});
     if(d&&d.changed&&!pending&&!dragId){
-      version=d.version; tiles=d.tiles||[]; reviews=obj(d.reviews); settings=d.settings||{};
+      version=d.version; tiles=d.tiles||[]; reviews=obj(d.reviews); comments=obj(d.comments); settings=d.settings||{};
       if(d.questionnaire)quiz=d.questionnaire;
       docs=d.docs||[]; stats=obj(d.stats);
       applySettings(); rerender(true);
@@ -278,8 +283,14 @@ function tileInner(t,i){
   const left=(has&&t.kind==="client"?`<span class="ctag">${esc(clientLabel())}</span>`:"")+(t.folder?`<a class="folder-link" href="${esc(t.folder)}" target="_blank" rel="noopener" title="${li.label}" aria-label="${li.label}">${li.small}</a>`:"");
   const st=stateOf(t);
   const big=st==="ok"?'<span class="stamp ok"><i>✓</i>Validé</span>':st==="fix"?'<span class="stamp fix"><i>✎</i>À modifier</span>':st==="todo"?'<span class="stamp todo"><i></i>À valider</span>':"";
-  const right=(r.remark&&t.kind!=="client"?'<span class="tag-note">Remarque</span>':"")+(formatOf(t)==="reel"?SVG.reel:formatOf(t)==="carousel"?SVG.carousel:"");
+  const right=noteTag(t)+(formatOf(t)==="reel"?SVG.reel:formatOf(t)==="carousel"?SVG.carousel:"");
   return body+big+`<div class="marks"><span class="l">${left}</span><span class="r">${right}</span></div><span class="date"><b>${esc(label(t.date))}</b><small>${esc(t.subject)}</small></span>`+(up.length?`<div class="busy"><span class="spin"></span><span data-upt="${t.id}">${upLabel(t.id)}</span></div>`:"");
+}
+// Nombre de commentaires ; en rose quand le dernier vient de l'autre côté (une réponse est attendue).
+function noteTag(t){
+  const cl=commentsOf(t.id); if(!cl.length)return"";
+  const last=cl[cl.length-1], theirs=last.role!==ME_ROLE;
+  return `<span class="tag-note${theirs?" theirs":""}" title="${cl.length} commentaire${cl.length>1?"s":""}, le dernier de ${esc(last.by||roleName(last.role))}">${SVG.bubble}${cl.length}</span>`;
 }
 function renderFeed(){
   if(!$("v-feed"))return;
@@ -292,7 +303,8 @@ function renderFeed(){
     const st=stateOf(t), has=!!fullUrl(t.media);
     el.className="tile"+(has?(t.kind==="client"?" client-img":""):t.kind==="client"?" client":" empty")+(st==="ok"?" done":"");
     el.tabIndex=0; el.setAttribute("role","button"); el.dataset.id=t.id; el.dataset.month=m;
-    el.setAttribute("aria-label",longLabel(t.date)+", "+t.subject+({ok:", validé",fix:", à modifier",todo:", à valider"}[st]||""));
+    const nc=commentsOf(t.id).length;
+    el.setAttribute("aria-label",longLabel(t.date)+", "+t.subject+({ok:", validé",fix:", à modifier",todo:", à valider"}[st]||"")+(nc?", "+nc+" commentaire"+(nc>1?"s":""):""));
     el.innerHTML=tileInner(t,i)+(firstOfMonth?`<span class="mchip">${esc(monthName(m))}</span>`:"");
     el.addEventListener("click",e=>{if(e.target.closest(".folder-link"))return;openSheet(t.id);});
     el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openSheet(t.id);}});
@@ -340,9 +352,9 @@ async function moveTile(fromId,toId){
   const res=await write(()=>api("tiles/"+fromId,{body:{pos}}));
   if(res&&res.tile){putTile(res.tile);}
 }
-// Position d'un nouveau post : avant le premier post plus ancien de son mois (le plus récent reste en haut).
-function posFor(iso){
-  const list=inMonth(iso.slice(0,7));
+// Place d'un post daté iso dans son mois : avant le premier post plus ancien (le plus récent reste en haut à gauche).
+function posFor(iso,skipId){
+  const list=inMonth(iso.slice(0,7)).filter(t=>t.id!==skipId);
   let idx=list.findIndex(t=>String(t.date)<iso); if(idx<0)idx=list.length;
   const prev=list[idx-1], next=list[idx];
   return prev&&next?(prev.pos+next.pos)/2:prev?prev.pos+1:next?next.pos-1:0;
@@ -548,8 +560,9 @@ function mountViewer(t,keep){
 }
 
 /* ---------- fiche d'un post ---------- */
-let openId=null, confirmDel=false;
-function openSheet(id){if(id!==openId){vIdx=0;rmAsk=null;}openId=id;confirmDel=false;fillSheet(id,false);if(!$("dlg").open)$("dlg").showModal();}
+let openId=null, confirmDel=false, cdelAsk=null;
+const drafts={};
+function openSheet(id){if(id!==openId){vIdx=0;rmAsk=null;cdelAsk=null;}openId=id;confirmDel=false;fillSheet(id,false);if(!$("dlg").open)$("dlg").showModal();}
 $("close").onclick=()=>$("dlg").close();
 $("dlg").addEventListener("close",()=>{openId=null;$$("#sheet video").forEach(v=>v.pause());});
 $("dlg").addEventListener("click",e=>{if(e.target===$("dlg"))$("dlg").close();});
@@ -595,27 +608,67 @@ function fillSheet(id,refresh){
         <label class="ok"><input type="checkbox" id="rok" ${r.validated?"checked":""}> ✓ Validé</label>
         <label class="fix"><input type="checkbox" id="rfix" ${r.changes&&!r.validated?"checked":""}> ✎ Modifications</label>
       </div>
-      <div class="field"><label for="rnote">Remarque</label><textarea id="rnote" placeholder="Ce qui est à modifier, une question…">${esc(r.remark||"")}</textarea></div>
-      <div class="row"><button class="btn" id="rsave" type="button">Enregistrer</button><span class="meta" id="rmeta">${r.at?"Mis à jour"+(r.byName?" par "+esc(r.byName):"")+" le "+when(r.at):""}</span></div>
+      <span class="meta" id="rmeta">${r.at?"Mis à jour"+(r.byName?" par "+esc(r.byName):"")+" le "+when(r.at):""}</span>
       ${others.length?`<button class="btn ghost sm next" id="rnext" type="button">Publication suivante à valider →</button>`:""}
     </div>`}
+    ${commentsHtml(t)}
     ${canManage?`<div class="confirm" id="delzone">${confirmDel?'Supprimer ce post et son visuel ? <button class="btn danger sm" id="delyes" type="button">Oui, supprimer</button><button class="btn ghost sm" id="delno" type="button">Annuler</button>':'<button class="btn danger sm" id="del" type="button">Supprimer le post</button>'}</div>`:""}
   </div>`;
   mountViewer(t,keep);
+  const th=$("thread"); if(th)th.scrollTop=th.scrollHeight;
   wireSheet(t);
+}
+function commentHtml(c){
+  const del=c.canDel&&!c.pending?(cdelAsk===c.id
+    ?`<span class="confirm">Supprimer ce commentaire ? <button class="btn danger sm" type="button" data-cyes="${esc(c.id)}">Oui, supprimer</button><button class="btn ghost sm" type="button" data-cno>Annuler</button></span>`
+    :`<button class="linkbtn cdel" type="button" data-cdel="${esc(c.id)}">Supprimer</button>`):"";
+  return `<li class="cmt ${c.role==="agency"?"agency":"client"}${c.own?" own":""}${c.pending?" pending":""}">
+    <div class="chead"><b>${esc(c.by||roleName(c.role))}</b><span class="role">${esc(roleName(c.role))}</span><time>${c.pending?"envoi…":esc(when(c.at))}</time></div>
+    <p>${esc(c.body)}</p>${del}
+  </li>`;
+}
+function commentsHtml(t){
+  const cl=commentsOf(t.id);
+  return `<div class="box comments" id="cbox">
+    <h3>Commentaires${cl.length?` <span class="cnum">${cl.length}</span>`:""}</h3>
+    ${cl.length?`<ol class="thread" id="thread">${cl.map(commentHtml).join("")}</ol>`:`<p class="meta" style="margin:0">Aucun commentaire pour l'instant.</p>`}
+    <div class="field"><label for="rnote">Votre commentaire</label><textarea id="rnote" maxlength="4000" placeholder="${canManage?"Une précision pour le client, une réponse…":"Ce qui est à modifier, une question…"}">${esc(drafts[t.id]||"")}</textarea></div>
+    <div class="row"><button class="btn" id="rsave" type="button">Enregistrer</button><span class="meta">Signé ${esc(BOOT.user.author||BOOT.user.name)} · ${esc(roleName(ME_ROLE))}</span></div>
+  </div>`;
+}
+// Changer la date d'un post le range aussi à sa place dans le feed : calendrier et grille restent d'accord.
+function moveToDate(id,iso){
+  const t=tiles.find(x=>x.id===id); if(!t||!iso||t.date===iso)return null;
+  return patchTile(id,{date:iso,pos:posFor(iso,id)});
 }
 function patchTile(id,patch){
   const t=tiles.find(x=>x.id===id); if(t)Object.assign(t,patch); rerender();
   return write(()=>api("tiles/"+id,{body:patch})).then(res=>{if(res&&res.tile){putTile(res.tile);rerender();}return res;});
 }
 async function saveReview(id){
-  const btn=$("rsave"); if(btn)btn.disabled=true;
-  const body={validated:$("rok").checked,changes:$("rfix").checked,remark:$("rnote").value.trim()};
+  const body={validated:$("rok").checked,changes:$("rfix").checked};
   reviews[id]={...(reviews[id]||{}),...body}; rerender();
   const res=await write(()=>api("tiles/"+id+"/review",{body}));
   if(res&&res.review){reviews[id]=res.review; rerender();}
-  if($("rsave"))$("rsave").disabled=false;
   return res;
+}
+// Le commentaire s'affiche tout de suite ; s'il ne part pas, il revient dans le champ de saisie.
+async function postComment(id){
+  const ta=$("rnote"), body=(ta?ta.value:drafts[id]||"").trim();
+  if(!body)return {empty:true};
+  const tmp={id:"envoi-"+Date.now(),by:BOOT.user.author||BOOT.user.name,role:ME_ROLE,body,at:Date.now(),own:true,pending:true};
+  comments[id]=[...commentsOf(id),tmp]; delete drafts[id]; if(ta)ta.value=""; rerender();
+  const res=await write(()=>api("tiles/"+id+"/comments",{body:{body}}));
+  const rest=commentsOf(id).filter(c=>c.id!==tmp.id);
+  if(res&&res.comment)comments[id]=[...rest,res.comment];
+  else{comments[id]=rest;drafts[id]=body;}
+  rerender();
+  return res;
+}
+async function deleteComment(id,cid){
+  const keep=commentsOf(id); comments[id]=keep.filter(c=>c.id!==cid); cdelAsk=null; rerender();
+  const res=await write(()=>api("comments/"+cid+"/delete"));
+  if(!res){comments[id]=keep;rerender();}
 }
 // Colonne des visuels : ajouter (bouton + ou fichiers glissés), remplacer, retirer, changer l'ordre.
 let sDrag=null;
@@ -653,27 +706,42 @@ function wireMedia(t){
 function wireSheet(t){
   const id=t.id, on=(i,ev,fn)=>{const el=$(i);if(el)el.addEventListener(ev,fn);};
   if(canArrange)wireMedia(t);
-  on("fdate","change",e=>{if(e.target.value)patchTile(id,{date:e.target.value});});
+  on("fdate","change",e=>{if(e.target.value)moveToDate(id,e.target.value);});
   on("fsubj","change",e=>{const v=e.target.value.trim();if(v&&v!==t.subject)patchTile(id,{subject:v});});
   on("fsubj","keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.target.blur();}});
   on("fclient","change",e=>patchTile(id,{kind:e.target.checked?"client":"feed"}));
   root.querySelectorAll('input[name="fformat"]').forEach(r=>r.addEventListener("change",e=>{if(e.target.checked)patchTile(id,{format:e.target.value});}));
   on("ffolder","change",e=>{const v=e.target.value.trim();if(v&&!/^https?:\/\//i.test(v)){setStatus("Colle un lien complet qui commence par https://",true);return;}patchTile(id,{folder:v||null});});
-  // « Validé » s'enregistre en un clic (la fiche reste ouverte pour passer au post suivant) ;
-  // « Modifications » ouvre la remarque ; « Enregistrer » enregistre et ferme la fiche.
-  on("rok","change",async e=>{
-    if(e.target.checked&&$("rfix"))$("rfix").checked=false;
+  // « Validé » et « Modifications » s'enregistrent en un clic (la fiche reste ouverte) ;
+  // « Modifications » place le curseur dans le commentaire ; « Enregistrer » publie le commentaire et ferme la fiche.
+  const pickStatus=async e=>{
+    const other=$(e.target.id==="rok"?"rfix":"rok"); if(e.target.checked&&other)other.checked=false;
+    if(e.target.id==="rfix"&&e.target.checked&&$("rnote"))$("rnote").focus();
     const res=await saveReview(id);
     const m=$("rmeta"); if(res&&m&&openId===id){m.textContent="Enregistré ✓";m.className="meta saved";}
+  };
+  on("rok","change",pickStatus);
+  on("rfix","change",pickStatus);
+  on("rnote","input",e=>{drafts[id]=e.target.value;});
+  on("rsave","click",async e=>{
+    e.target.disabled=true;
+    const res=await postComment(id);
+    if(res&&res.empty){if(openId===id)$("dlg").close();return;}
+    if(res){if(openId===id)$("dlg").close();setStatus("Commentaire publié ✓");}
+    else if($("rsave"))$("rsave").disabled=false;
   });
-  on("rfix","change",e=>{if(e.target.checked&&$("rok"))$("rok").checked=false;if(e.target.checked&&$("rnote"))$("rnote").focus();});
-  on("rsave","click",async()=>{const res=await saveReview(id);if(res){if(openId===id)$("dlg").close();setStatus("Enregistré ✓");}});
+  on("thread","click",e=>{
+    const b=e.target.closest("button"); if(!b)return;
+    if(b.dataset.cdel){cdelAsk=b.dataset.cdel;fillSheet(id,false);}
+    else if(b.hasAttribute("data-cno")){cdelAsk=null;fillSheet(id,false);}
+    else if(b.dataset.cyes)deleteComment(id,b.dataset.cyes);
+  });
   on("rnext","click",()=>{const n=todoList().find(x=>x.id!==id);if(n)openSheet(n.id);});
   on("del","click",()=>{confirmDel=true;fillSheet(id,false);});
   on("delno","click",()=>{confirmDel=false;fillSheet(id,false);});
   on("delyes","click",async()=>{
     $("dlg").close();
-    const keep=tiles; tiles=tiles.filter(x=>x.id!==id); delete reviews[id]; rerender();
+    const keep=tiles; tiles=tiles.filter(x=>x.id!==id); delete reviews[id]; delete comments[id]; rerender();
     const res=await write(()=>api("tiles/"+id+"/delete"));
     if(!res){tiles=keep;rerender();}
   });
@@ -700,9 +768,9 @@ function wireFeed(){
   const vh=$("viewerhint"), touch=matchMedia("(hover: none) and (pointer: coarse)").matches;
   vh.hidden=false;
   vh.textContent=canManage?"Glisse une ou plusieurs images (carrousel) ou une vidéo sur un post, fais glisser un post pour le déplacer, clique pour ouvrir sa fiche."
-    :touch?"Touchez une publication pour la valider ou laisser une remarque."
-    :canArrange?"Cliquez sur une publication pour la valider ou laisser une remarque. Vous pouvez aussi glisser des images ou une vidéo sur un post, ou faire glisser un post pour changer l'ordre."
-    :"Cliquez sur une publication pour la valider ou laisser une remarque.";
+    :touch?"Touchez une publication pour la valider ou la commenter."
+    :canArrange?"Cliquez sur une publication pour la valider ou la commenter. Vous pouvez aussi glisser des images ou une vidéo sur un post, ou faire glisser un post pour changer l'ordre."
+    :"Cliquez sur une publication pour la valider ou la commenter.";
   if(!canManage)return;
   $("r34").onclick=()=>saveSetting({ratio:"3/4"});
   $("r11").onclick=()=>saveSetting({ratio:"1/1"});
@@ -775,6 +843,7 @@ function renderCal(){
   const n=s=>monthPosts.filter(t=>stateOf(t)===s).length;
   $("calSum").innerHTML=monthPosts.length?`<span><b>${monthPosts.length}</b> post${monthPosts.length>1?"s":""} en ${esc(monthName(calMonth).toLowerCase())}</span>${n("todo")?`<span><b>${n("todo")}</b> à valider</span>`:""}${n("fix")?`<span><b>${n("fix")}</b> à modifier</span>`:""}${n("ok")?`<span><b>${n("ok")}</b> validé${n("ok")>1?"s":""}</span>`:""}`
     :`<span>Aucun post prévu ce mois-ci.${canManage?" Clique sur le + d'un jour pour en ajouter un.":""}</span>`;
+  if(canManage&&monthPosts.length)$("calSum").innerHTML+=`<span class="tipdrag">Glisse un post sur un autre jour pour changer sa date : le feed suit. Pour changer de mois, garde-le une seconde sur ‹ ou ›.</span>`;
   $("calAdd").hidden=!canManage;
   $$("#v-calendrier .chip").forEach(c=>{
     c.addEventListener("click",()=>openSheet(c.dataset.id));
@@ -789,13 +858,30 @@ function renderCal(){
     day.addEventListener("dragleave",()=>day.classList.remove("drop-over"));
     day.addEventListener("drop",e=>{
       e.preventDefault(); day.classList.remove("drop-over");
-      const id=calDrag; calDrag=null; const t=tiles.find(x=>x.id===id);
-      if(t&&t.date!==day.dataset.d){patchTile(id,{date:day.dataset.d});setStatus("« "+t.subject+" » déplacé au "+longLabel(day.dataset.d)+".");}
+      const id=calDrag; calDrag=null; stopFlip();
+      if(e.dataTransfer.getData("text/plain")!==id)return; // autre chose qu'un post du calendrier (un fichier, par exemple)
+      const t=tiles.find(x=>x.id===id), iso=day.dataset.d;
+      if(t&&t.date!==iso){
+        const other=monthOf(t)!==iso.slice(0,7);
+        moveToDate(id,iso);
+        setStatus("« "+t.subject+" » déplacé au "+longLabel(iso)+(other?", et dans le feed de "+monthName(iso.slice(0,7)).toLowerCase():", et à sa place dans le feed")+".");
+      }
     });
   });
 }
-let calDrag=null;
+let calDrag=null, flipTimer=null;
+function stopFlip(){clearTimeout(flipTimer);flipTimer=null;$$("#v-calendrier .sq.drop-over").forEach(x=>x.classList.remove("drop-over"));}
 if($("v-calendrier")){
+  // Pendant qu'on glisse un post, le garder sur ‹ ou › fait passer au mois précédent ou suivant.
+  [["calPrev",-1],["calNext",1]].forEach(([bid,step])=>{
+    const b=$(bid);
+    b.addEventListener("dragover",e=>{
+      if(!calDrag)return; e.preventDefault(); e.dataTransfer.dropEffect="move"; b.classList.add("drop-over");
+      if(!flipTimer)flipTimer=setTimeout(()=>{flipTimer=null;calMonth=addMonths(calMonth,step);renderCal();},650);
+    });
+    b.addEventListener("dragleave",stopFlip);
+    b.addEventListener("drop",e=>{e.preventDefault();stopFlip();});
+  });
   $("calPrev").onclick=()=>{calMonth=addMonths(calMonth,-1);renderCal();};
   $("calNext").onclick=()=>{calMonth=addMonths(calMonth,1);renderCal();};
   $("calToday").onclick=()=>{calMonth=thisMonth;renderCal();};

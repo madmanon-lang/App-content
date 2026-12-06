@@ -262,7 +262,7 @@ class FC_Admin {
 			<input type="hidden" name="action" value="fc_settings">
 			<table class="form-table" role="presentation">
 				<tr><th scope="row">Notifications</th>
-					<td><label><input type="checkbox" name="fc_notify" value="1" <?php checked( (bool) get_option( 'fc_notify', 1 ) ); ?>> M’envoyer un e-mail quand un client valide, demande une modification, laisse une remarque, dépose un visuel ou envoie son questionnaire</label>
+					<td><label><input type="checkbox" name="fc_notify" value="1" <?php checked( (bool) get_option( 'fc_notify', 1 ) ); ?>> M’envoyer un e-mail quand un client valide, demande une modification, écrit un commentaire, dépose un visuel ou envoie son questionnaire</label>
 					<p><input name="fc_notify_email" type="email" class="regular-text" value="<?php echo esc_attr( FC_Notify::to() ); ?>"></p>
 					<p class="description">Un seul récapitulatif par passage du client, 5 minutes après sa dernière action.</p></td></tr>
 				<tr><th scope="row"><label for="fc-page">Page de l’espace client</label></th>
@@ -340,7 +340,7 @@ class FC_Admin {
 						<?php endif; ?>
 					</td></tr>
 				<tr><th scope="row">Ce que le client peut faire</th>
-					<td><p>Valider les posts, laisser des remarques, remplir son questionnaire : toujours.</p>
+					<td><p>Valider les posts, les commenter, remplir son questionnaire : toujours.</p>
 					<label><input type="checkbox" name="client_arrange" value="1" <?php checked( ! empty( $s['clientArrange'] ) ); ?>> Glisser-déposer : ajouter, remplacer ou retirer des visuels (images, carrousels, vidéos) et changer l’ordre des posts</label>
 					<p class="description">Ajouter, supprimer ou renommer des posts, la stratégie et les statistiques restent réservés à l’administration.</p></td></tr>
 			</table>

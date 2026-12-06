@@ -112,13 +112,57 @@ class FC_DB {
   PRIMARY KEY  (id),
   KEY tile_id (tile_id)
 ) $c;",
+				'CREATE TABLE ' . self::t( 'comments' ) . " (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  tile_id bigint(20) unsigned NOT NULL,
+  user_id bigint(20) unsigned NULL,
+  author varchar(190) NOT NULL DEFAULT '',
+  role varchar(10) NOT NULL DEFAULT 'client',
+  body text NULL,
+  created_at bigint(20) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY  (id),
+  KEY tile_id (tile_id)
+) $c;",
 			)
 		);
 		$before = (int) get_option( 'fc_db_version' );
 		if ( $before < 3 ) {
 			self::migrate_slides();
 		}
+		if ( $before < 4 ) {
+			self::migrate_comments();
+			self::make_files_private();
+		}
 		update_option( 'fc_db_version', FC_DB_VERSION, false );
+	}
+
+	/** Version 4 : les fichiers des espaces clients sortent de l'API publique des médias. */
+	private static function make_files_private() {
+		global $wpdb;
+		$wpdb->query(
+			"UPDATE {$wpdb->posts} SET post_status = 'private' WHERE post_type = 'attachment' AND ID IN (SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key IN ('_fc_tile', '_fc_doc'))"
+		);
+		wp_cache_flush();
+	}
+
+	/** Version 4 : la remarque unique d'un post devient le premier commentaire de sa discussion. */
+	private static function migrate_comments() {
+		global $wpdb;
+		$rows = $wpdb->get_results( 'SELECT * FROM ' . self::t( 'reviews' ) . " WHERE remark IS NOT NULL AND remark <> ''" );
+		foreach ( $rows as $r ) {
+			$uid = (int) $r->by_user;
+			self::add_comment(
+				(int) $r->tile_id,
+				array(
+					'user_id'    => $uid ? $uid : null,
+					'author'     => $r->by_name ? $r->by_name : 'Client',
+					'role'       => $uid && user_can( $uid, 'fc_manage' ) ? 'agency' : 'client',
+					'body'       => wp_specialchars_decode( $r->remark, ENT_QUOTES ),
+					'created_at' => (int) $r->reviewed_at,
+				)
+			);
+			$wpdb->update( self::t( 'reviews' ), array( 'remark' => '' ), array( 'tile_id' => (int) $r->tile_id ) );
+		}
 	}
 
 	/** Version 3 : le visuel unique d'un post devient le premier visuel de sa liste (carrousel). */
@@ -432,9 +476,74 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 		}
 		$wpdb->delete( self::t( 'tiles' ), array( 'id' => $id ) );
 		$wpdb->delete( self::t( 'reviews' ), array( 'tile_id' => $id ) );
+		$wpdb->delete( self::t( 'comments' ), array( 'tile_id' => $id ) );
 		if ( $media_id ) {
 			self::delete_media( $media_id ); // sans effet si le fichier a déjà été supprimé avec les visuels
 		}
+	}
+
+	/* ---------- commentaires : une discussion par post, entre l'agence et le client ---------- */
+
+	public static function add_comment( $tile_id, $fields ) {
+		global $wpdb;
+		$fields['tile_id'] = $tile_id;
+		$wpdb->insert( self::t( 'comments' ), $fields );
+		return (int) $wpdb->insert_id;
+	}
+
+	public static function comment( $id ) {
+		global $wpdb;
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'comments' ) . ' WHERE id = %d', $id ) );
+	}
+
+	public static function delete_comment( $id ) {
+		global $wpdb;
+		$wpdb->delete( self::t( 'comments' ), array( 'id' => (int) $id ) );
+	}
+
+	/** Tous les commentaires d'un espace, du plus ancien au plus récent, rangés par post. */
+	public static function comments_by_tile( $feed_id ) {
+		global $wpdb;
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT c.* FROM ' . self::t( 'comments' ) . ' c INNER JOIN ' . self::t( 'tiles' ) . ' t ON t.id = c.tile_id WHERE t.feed_id = %d ORDER BY c.created_at ASC, c.id ASC',
+				$feed_id
+			)
+		);
+		$out = array();
+		foreach ( $rows as $r ) {
+			$out[ (string) $r->tile_id ][] = self::comment_js( $r );
+		}
+		return $out;
+	}
+
+	/** Nom court de l'agence, affiché à côté de ses commentaires (le nom du site, sans son slogan). */
+	public static function agency_label() {
+		$name = trim( (string) preg_split( '/\s+[–—|:-]\s+/u', wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) )[0] );
+		return '' === $name ? 'Agence' : mb_substr( $name, 0, 30 );
+	}
+
+	/** Nom affiché d'un utilisateur : prénom et nom, sinon son nom public. */
+	public static function person_name( $user ) {
+		if ( ! $user || ! $user->exists() ) {
+			return '';
+		}
+		$full = trim( $user->first_name . ' ' . $user->last_name );
+		return mb_substr( '' !== $full ? $full : $user->display_name, 0, 190 );
+	}
+
+	public static function comment_js( $r ) {
+		$uid = get_current_user_id();
+		$own = $uid && (int) $r->user_id === $uid;
+		return array(
+			'id'     => (string) $r->id,
+			'by'     => (string) $r->author,
+			'role'   => 'agency' === $r->role ? 'agency' : 'client',
+			'body'   => (string) $r->body,
+			'at'     => (int) $r->created_at,
+			'own'    => $own,
+			'canDel' => $own || current_user_can( 'fc_manage' ),
+		);
 	}
 
 	/* ---------- visuels d'un post : une image, un carrousel ou une vidéo ---------- */
@@ -477,12 +586,22 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 		return (int) $wpdb->insert_id;
 	}
 
-	public static function delete_slide( $slide ) {
+	/**
+	 * Retire un visuel d'un post. Quand c'est un client ($by_client = son identifiant), seuls les fichiers
+	 * qu'il a lui-même envoyés sont supprimés : ceux de l'agence restent dans la médiathèque.
+	 */
+	public static function delete_slide( $slide, $by_client = 0 ) {
 		global $wpdb;
 		$wpdb->delete( self::t( 'slides' ), array( 'id' => (int) $slide->id ) );
-		self::delete_media( (int) $slide->att_id );
-		if ( $slide->poster_id ) {
-			self::delete_media( (int) $slide->poster_id );
+		foreach ( array( (int) $slide->att_id, (int) $slide->poster_id ) as $att ) {
+			if ( ! $att ) {
+				continue;
+			}
+			if ( $by_client && (int) get_post_field( 'post_author', $att ) !== (int) $by_client ) {
+				update_post_meta( $att, '_fc_removed_by', (int) $by_client );
+				continue;
+			}
+			self::delete_media( $att );
 		}
 	}
 
@@ -582,10 +701,12 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 				$rows
 			),
 			'reviews'       => new stdClass(),
+			'comments'      => (object) self::comments_by_tile( $feed->id ),
 			'settings'      => $feed->settings,
 			'questionnaire' => in_array( 'questionnaire', $tabs, true ) ? self::questionnaire_js( $meta['questionnaire'] ?? null ) : null,
-			'docs'          => self::docs_js( $meta['docs'] ?? array() ),
-			'stats'         => (object) ( is_array( $meta['stats'] ?? null ) ? $meta['stats'] : array() ),
+			// Un onglet masqué n'envoie pas ses données (ni dans la page, ni dans les mises à jour).
+			'docs'          => in_array( 'strategie', $tabs, true ) ? self::docs_js( $meta['docs'] ?? array() ) : array(),
+			'stats'         => (object) ( in_array( 'stats', $tabs, true ) && is_array( $meta['stats'] ?? null ) ? $meta['stats'] : array() ),
 		);
 		foreach ( $reviews as $r ) {
 			$out['reviews']->{(string) $r->tile_id} = self::review_js( $r );
@@ -645,7 +766,6 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 		return array(
 			'validated' => (bool) $r->validated,
 			'changes'   => (bool) $r->changes,
-			'remark'    => (string) $r->remark,
 			'at'        => (int) $r->reviewed_at,
 			'byName'    => (string) $r->by_name,
 		);

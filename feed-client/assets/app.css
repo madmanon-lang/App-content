@@ -146,7 +146,9 @@ select{appearance:auto}
 .tile.empty .ico{color:var(--muted);filter:none}
 .folder-link{pointer-events:auto;display:inline-flex}
 .folder-ico{width:24px;height:20px}
-.tag-note{font:800 10px/1 var(--titre);text-transform:uppercase;padding:4px 6px;background:var(--beige);color:var(--rouge);white-space:nowrap}
+.tag-note{display:inline-flex;align-items:center;gap:4px;font:800 11px/1 var(--titre);padding:4px 6px;background:var(--beige);color:var(--rouge);white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.tag-note svg{width:12px;height:12px}
+.tag-note.theirs{background:var(--rose);color:var(--rouge)}
 .ctag{font:800 10px/1 var(--titre);text-transform:uppercase;padding:4px 6px;background:var(--client);color:#fff;white-space:nowrap}
 .linkchip{display:inline-grid;place-items:center;width:24px;height:24px;background:rgba(255,235,205,.95);color:var(--marron)}
 .linkchip svg{width:14px;height:14px}
@@ -209,6 +211,23 @@ dialog::backdrop{background:rgba(10,4,3,.72)}
 .foldercard span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .confirm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--rose)}
 .next{align-self:flex-start}
+
+/* ---------- commentaires ---------- */
+.comments h3{display:flex;align-items:center;gap:8px}
+.cnum{font:800 12px/1 var(--titre);padding:4px 7px;background:var(--surface2);color:var(--fg)}
+.thread{list-style:none;margin:0;padding:0 4px 0 0;display:flex;flex-direction:column;gap:10px;max-height:320px;overflow-y:auto;overscroll-behavior:contain}
+.cmt{padding:10px 12px;background:var(--surface2);border-left:4px solid var(--line2);margin-right:28px}
+.cmt.agency{border-left-color:var(--rose)}
+.cmt.own{margin:0 0 0 28px}
+.cmt.pending{opacity:.6}
+.chead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:13px}
+.chead b{font:800 13px/1.2 var(--titre)}
+.chead .role{font:800 10px/1 var(--titre);text-transform:uppercase;padding:3px 5px;background:var(--line);color:var(--fg)}
+.cmt.agency .role{background:var(--rose);color:var(--rouge)}
+.chead time{color:var(--muted);font-size:12px}
+.cmt p{margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.45}
+.cmt .cdel{font-size:12px;margin-top:4px}
+.cmt .confirm{margin-top:8px;font-size:13px}
 
 /* ---------- visionneuse : image, carrousel ou vidéo ---------- */
 .col.media{gap:12px}
@@ -295,6 +314,7 @@ table.data tr.dup td{color:var(--faint);text-decoration:line-through}
 .agenda .chip img,.agenda .chip .ni{width:40px;height:52px}
 .calsum{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--muted);margin:14px 0 0}
 .calsum b{color:var(--fg)}
+.calsum .tipdrag{flex-basis:100%;font-size:13px}
 
 /* ---------- questionnaire ---------- */
 .quiz{max-width:780px}
@@ -381,8 +401,10 @@ details.panel[open] summary::before{content:"− "}
   .sheet{grid-template-columns:1fr;padding:20px 16px}
   .sheet .preview{max-width:220px}
   .viewer{width:min(100%,calc(76vh * var(--vr,.75)))}
+  .tipdrag{display:none}
   .date{padding:16px 6px 5px;font-size:10px}.date b{font-size:11px}.date small{display:none}
-  .ico{width:16px;height:16px}.folder-ico{width:18px;height:15px}.tag-note,.ctag{font-size:8px;padding:2px 4px}
+  .ico{width:16px;height:16px}.folder-ico{width:18px;height:15px}.tag-note,.ctag{font-size:8px;padding:2px 4px}.tag-note svg{width:9px;height:9px}
+  .cmt{margin-right:14px}.cmt.own{margin-left:14px}
   .ph{padding:8px 6px 30px}.kicker{display:none}
   .stamp{padding:6px 8px;gap:5px}
   .mchip{font-size:10px;padding:4px 8px}

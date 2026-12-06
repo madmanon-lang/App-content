@@ -13,11 +13,17 @@ Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages
 
 ### Les onglets
 
-- **Feed à valider** : la grille de l'artefact, façon profil Instagram, avec un mois par onglet et la liste « À valider ». Dans la fiche d'un post, le client voit le contenu lui-même : l'image, le carrousel à faire défiler ou la vidéo à lire, sans passer par Drive. Il valide en un clic, ou demande une modification avec une remarque. « Enregistrer » ferme la fiche. « Publication suivante à valider → » enchaîne les validations.
-- **Calendrier** : les posts prévus, mois par mois, avec leur statut (à valider, validé, à modifier). Ajouter un post sur un jour (bouton +) et glisser un post sur un autre jour pour changer sa date, c’est réservé à ton compte. Sur téléphone, le calendrier devient une liste.
+- **Feed à valider** : la grille de l'artefact, façon profil Instagram, avec un mois par onglet et la liste « À valider ». Dans la fiche d'un post, le client voit le contenu lui-même : l'image, le carrousel à faire défiler ou la vidéo à lire, sans passer par Drive. Il valide en un clic, ou demande une modification et l'explique dans un commentaire. Toi et le client pouvez commenter chaque post, chaque commentaire est signé (voir plus bas). « Enregistrer » publie le commentaire et ferme la fiche. « Publication suivante à valider → » enchaîne les validations.
+- **Calendrier** : les posts prévus, mois par mois, avec leur statut (à valider, validé, à modifier). Ajouter un post sur un jour (bouton +) et glisser un post sur un autre jour pour changer sa date, c’est réservé à ton compte. Le feed suit : le post se range à sa nouvelle place dans la grille, et change de mois si besoin. Pour l’emmener dans un autre mois, garde-le une seconde sur ‹ ou › pendant que tu le glisses. Sur téléphone, le calendrier devient une liste.
 - **Questionnaire de démarrage** : le client répond à son rythme, ses réponses s'enregistrent toutes seules. Il clique ensuite sur « Envoyer le questionnaire ». Tu vois ses réponses dans son espace, même avant l'envoi. Les questions se modifient dans **Espace client → Réglages**.
 - **Stratégie** : tu déposes un PDF, le client le lit dans la page ou le télécharge. Les versions précédentes restent accessibles.
 - **Statistiques** : tu saisis les chiffres du mois. Le client voit les chiffres clés, leur évolution par rapport au mois précédent, une courbe par indicateur et ton commentaire du mois.
+
+### Nouveautés de la version 2.2
+
+- **Commentaires signés** : sous chaque post, toi et le client écrivez, chacun avec son nom et un badge (le nom de ton site pour toi, « Client » pour lui). Voir plus bas.
+- **Calendrier** : glisser un post sur un autre jour le range aussi à sa place dans le feed. Le garder une seconde sur ‹ ou › change de mois pendant le glissement.
+- **Sécurité renforcée** après un audit complet (voir « Sécurité » plus bas).
 
 ### Nouveautés de la version 2.1
 
@@ -28,7 +34,7 @@ Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages
 - **Import Excel** : bouton **Importer un Excel** dans l'onglet Feed (voir plus bas).
 - **« Ajouter une case » devient « Ajouter un post »**. Le titre du nouveau post est sélectionné : tu peux le taper directement.
 - **La fiche se ferme quand on clique sur « Enregistrer »**. Le bouton « ✓ Validé » enregistre en un clic et laisse la fiche ouverte, pour passer au post suivant.
-- **Notifications par e-mail** quand un client valide, demande une modification, laisse une remarque, dépose un visuel ou envoie son questionnaire.
+- **Notifications par e-mail** quand un client valide, demande une modification, écrit un commentaire, dépose un visuel ou envoie son questionnaire.
 - **Design M.AD sombre** : rouge, rose, vert et beige de ta charte, titres en Archivo, textes en Libre Caslon, mots manuscrits en Beth Ellen. Le logo rose de ton thème est repris automatiquement.
 - **Textes côté client au vouvoiement.**
 
@@ -42,7 +48,18 @@ Chaque post contient ses vrais visuels : une image, un carrousel de plusieurs im
 - **Remplacer ou retirer un visuel** : affiche-le, puis clique sur **Remplacer** ou **Retirer**. Tu peux aussi déposer un fichier directement sur sa miniature pour le remplacer.
 - **Vidéos** : envoie-les en **MP4** (export Canva, CapCut ou Premiere), jusqu'à 300 Mo. Elles partent en plusieurs morceaux, donc la limite d'envoi de l'hébergement ne bloque pas. Les `.mov` filmés sur iPhone (format HEVC) ne se lisent pas partout, par exemple dans Chrome sous Windows. L'outil te prévient quand ton navigateur ne sait pas lire une vidéo, mais une vidéo qui se lit chez toi peut ne pas se lire chez ton client : le MP4 est le plus sûr.
 - Le lien Drive reste disponible dans la fiche, mais il devient facultatif.
-- Si l'option « Glisser-déposer » est cochée dans les réglages d'un espace, le client peut lui aussi ajouter, remplacer, retirer ou réordonner des visuels.
+- Un post contient au plus 20 visuels, comme un carrousel Instagram.
+- Si l'option « Glisser-déposer » est cochée dans les réglages d'un espace, le client peut lui aussi ajouter, remplacer, retirer ou réordonner des visuels. S'il retire ou remplace un visuel que tu as déposé, le post le perd, mais le fichier reste dans **Médias** : tu peux le récupérer.
+
+### Les commentaires
+
+- Chaque post a sa discussion. Le client écrit ce qu'il veut changer ou pose une question, tu réponds au même endroit.
+- Chaque commentaire affiche son auteur, la date et un badge : le nom de ton site (par exemple « M.AD ») pour toi, « Client » pour lui. Le badge dépend du compte, pas du nom affiché : un client ne peut pas se faire passer pour l'agence.
+- Quand le client coche « ✎ Modifications », le curseur se place directement dans le champ du commentaire.
+- Dans la grille, une bulle indique le nombre de commentaires. Elle passe en rose quand le dernier vient de l'autre personne : une réponse est attendue.
+- Chacun peut supprimer ses propres commentaires. Toi, tu peux supprimer tous ceux de tes espaces.
+- Un commentaire en cours d'écriture n'est pas effacé par les mises à jour automatiques de la page.
+- Les remarques laissées avec les versions précédentes deviennent automatiquement le premier commentaire de leur post, signées de la même personne.
 
 ### Importer les posts depuis Excel
 
@@ -70,14 +87,14 @@ Plus tard, ces chiffres pourront être remplis automatiquement depuis Metricool.
 ### Les notifications par e-mail
 
 - Un seul e-mail récapitulatif par passage du client, envoyé 5 minutes après sa dernière action, et jamais plus de 30 minutes après la première. Il ne contient pas un e-mail par clic.
-- Il contient les posts validés, les modifications demandées avec leur remarque, les visuels déposés et le questionnaire envoyé, avec un bouton vers l'espace du client.
+- Il contient les posts validés, les modifications demandées, les commentaires du client, les visuels déposés et le questionnaire envoyé, avec un bouton vers l'espace du client. Un commentaire supprimé avant l'envoi n'y apparaît pas.
 - L'adresse de réception et l'activation se règlent dans **Espace client → Réglages**. Tes propres actions ne déclenchent pas d'e-mail.
 - Les e-mails partent via WordPress. Si tu ne les reçois pas ou s'ils arrivent dans les spams, installe une extension SMTP, par exemple « WP Mail SMTP », reliée à ton adresse e-mail OVH.
 - L'envoi passe par les tâches planifiées de WordPress, qui tournent quand quelqu'un visite le site. Tant que le client est sur son espace, c'est automatique. Si les tâches planifiées sont désactivées sur l'hébergement, l'e-mail part à la visite suivante.
 
 ### Pourquoi c'est rapide
 
-- La page « Espace client » s'affiche en plein écran, sans le thème ni les scripts des autres extensions. Elle pèse environ 11 Ko compressée, plus le script (30 Ko compressé, gardé en cache par le navigateur) et les visuels.
+- La page « Espace client » s'affiche en plein écran, sans le thème ni les scripts des autres extensions. Elle pèse environ 11 Ko compressée, plus le script (32 Ko compressé, gardé en cache par le navigateur) et les visuels.
 - Toutes les données de l'espace sont incluses dans la page : rien à attendre au premier affichage. Chaque onglet n'est dessiné qu'au moment où on l'ouvre.
 - Les images sont réduites dans le navigateur avant l'envoi (1440 px). La grille utilise des miniatures de 640 px qui ne se chargent qu'au défilement.
 - Dans un carrousel, les images se chargent au fur et à mesure qu'on le fait défiler. Une vidéo ne se télécharge que quand on clique sur lecture.
@@ -98,7 +115,8 @@ Plus tard, ces chiffres pourront être remplis automatiquement depuis Metricool.
 
 | | Toi (admin) | Client |
 |---|---|---|
-| Valider, laisser une remarque, remplir le questionnaire | ✓ | ✓ |
+| Valider, commenter, remplir le questionnaire | ✓ | ✓ |
+| Supprimer un commentaire | ✓ (tous) | ✓ (les siens) |
 | Ajouter, remplacer, retirer ou réordonner les visuels d'un post, réordonner les posts | ✓ | ✓ si l'option est cochée |
 | Ajouter, supprimer ou dater un post, importer un Excel, supprimer un mois | ✓ | — |
 | Déposer la stratégie, saisir les statistiques | ✓ | — |
@@ -110,7 +128,42 @@ Plus tard, ces chiffres pourront être remplis automatiquement depuis Metricool.
 - **Reprendre les données de l'artefact Claude** : dans l'artefact, clique sur **Exporter pour OVH**. Ensuite, dans **Espace client → Réglages** de l'espace, utilise **Importer depuis l'artefact Claude**.
 - **Afficher l'outil dans le thème** : décoche « Plein écran » dans **Espace client → Réglages**. L'outil reste isolé du thème : ses styles ne bougent pas.
 - **Logo** : le logo rose de ton thème est utilisé par défaut. Tu peux en indiquer un autre dans les réglages.
-- **Fichiers** : les images, les vidéos et les PDF sont rangés dans la médiathèque sous un nom aléatoire.
+- **Fichiers** : les images, les vidéos et les PDF sont rangés dans la médiathèque sous un nom aléatoire, en « privé » (voir « Sécurité »).
 - **Place sur l'hébergement** : les vidéos prennent de la place. De temps en temps, supprime les mois passés avec le bouton « Supprimer un mois » : leurs fichiers sont effacés avec eux.
 - **Suppression** : supprimer l'extension ne supprime pas les données (tables `wp_fc_*`), pour éviter de les perdre par accident. Supprimer un espace dans les réglages efface tout son contenu.
 - **Compatibilité** : WordPress 6.2 ou plus récent, PHP 7.4 ou plus récent. L'import Excel demande un navigateur récent (Chrome, Edge, Firefox, ou Safari 16.4 et plus). Sur un navigateur plus ancien, enregistre le fichier en CSV.
+
+### Sécurité
+
+L'extension a été auditée ligne par ligne, puis testée en conditions réelles : un client connecté qui essaie d'accéder à un autre espace, quelqu'un qui n'est pas connecté, un faux fichier, une requête envoyée depuis un autre site.
+
+**Ce qui était déjà solide**
+
+- Chaque client ne voit que son espace : chaque action vérifie l'espace du post concerné.
+- Toutes les actions demandent une connexion et un jeton anti-falsification (une requête envoyée depuis un autre site est refusée).
+- Aucun texte saisi ne peut injecter de code dans la page ou dans l'e-mail. Les requêtes à la base de données sont toutes préparées.
+- Les fichiers sont vérifiés par leur contenu, pas par leur nom : un script déguisé en image est refusé.
+
+**Ce que la version 2.2 corrige**
+
+- **Fichiers des clients** : avant, les adresses des visuels, des vidéos et des PDF de stratégie étaient listées par l'API publique de WordPress (`/wp-json/wp/v2/media`), même sans connexion. Les fichiers sont maintenant en « privé » : ils n'apparaissent plus dans cette liste ni dans les pages de pièce jointe. Ceux déjà envoyés sont passés en privé à la mise à jour. Les images s'affichent toujours dans l'espace grâce à leur adresse aléatoire.
+- **Anti-force brute** : la redirection après un mot de passe erroné passe maintenant après les extensions qui comptent les tentatives (Limit Login Attempts, Wordfence…).
+- **Envois** : 20 visuels au plus par post, 3 envois en même temps par personne, 3 Go par jour pour un compte client. Les envois abandonnés sont effacés au bout de 2 heures. Une vidéo doit être une vraie vidéo, lisible par l'analyse du fichier.
+- **Visuels de l'agence** : un client qui retire ou remplace un de tes visuels ne supprime plus le fichier, qui reste dans **Médias**.
+- **« Se déconnecter »** déconnecte vraiment (le lien était abîmé).
+- **Onglets masqués** : la stratégie et les statistiques d'un onglet désactivé ne sont plus envoyées dans la page.
+- **Questionnaire** : seules les questions du formulaire sont enregistrées.
+- **Cadre** : l'espace ne peut pas être affiché dans un cadre (iframe) d'un autre site.
+- **Profil** : un compte client ne peut plus changer son nom affiché ni son e-mail par l'API de WordPress (son nom apparaît dans les validations et les e-mails).
+
+**À faire de ton côté sur le site** (ça ne dépend pas de l'extension)
+
+1. **HTTPS partout** : active le certificat SSL gratuit d'OVH (Let's Encrypt) et la redirection http → https.
+2. **Limiter les tentatives de connexion** : installe « Limit Login Attempts Reloaded » ou Wordfence.
+3. **Double authentification sur ton compte admin** : extension « Two Factor » ou Wordfence Login Security.
+4. **Renomme le compte « admin »** s'il existe, et donne des mots de passe forts à tes clients (WordPress en propose un).
+5. **Sauvegardes automatiques hors du site**, base de données et dossier `uploads` : par exemple UpdraftPlus vers Google Drive. Teste une restauration une fois.
+6. **Mises à jour automatiques** de WordPress et des extensions. Supprime les extensions et thèmes inutilisés.
+7. **PHP 8.3 ou plus récent** : dans l'espace client OVH (Hébergements → Informations générales → Version PHP).
+8. **Liste des fichiers** : ouvre `https://madcommunication.fr/wp-content/uploads/` dans ton navigateur. Si une liste de dossiers s'affiche, ajoute la ligne `Options -Indexes` au fichier `.htaccess` à la racine du site.
+9. **E-mails** : « WP Mail SMTP » reliée à ton adresse OVH, pour que les récapitulatifs arrivent et ne finissent pas en spam.

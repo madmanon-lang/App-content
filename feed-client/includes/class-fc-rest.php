@@ -12,6 +12,9 @@ class FC_REST {
 	const NS        = 'feed-client/v1';
 	const MAX_BYTES = 15728640; // 15 Mo : les images sont déjà réduites dans le navigateur avant l'envoi.
 	const MAX_VIDEO = 314572800; // 300 Mo : une vidéo est envoyée telle quelle, en morceaux.
+	const MAX_SLIDES = 20;        // comme Instagram : 20 visuels au plus dans un carrousel.
+	const MAX_PARTS  = 3;         // envois en cours en même temps, par personne.
+	const CLIENT_DAY = 3221225472; // 3 Go envoyés par jour au plus pour un compte client (filtre fc_client_daily_bytes).
 
 	public static function init() {
 		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
@@ -45,6 +48,8 @@ class FC_REST {
 		$r( '/tiles/(?P<tile>\d+)/slides/order', 'POST', 'order_slides' );
 		$r( '/slides/(?P<slide>\d+)/delete', 'POST', 'delete_slide' );
 		$r( '/tiles/(?P<tile>\d+)/review', 'POST', 'save_review' );
+		$r( '/tiles/(?P<tile>\d+)/comments', 'POST', 'add_comment' );
+		$r( '/comments/(?P<comment>\d+)/delete', 'POST', 'delete_comment' );
 	}
 
 	/* ---------- droits ---------- */
@@ -103,6 +108,16 @@ class FC_REST {
 	public static function clean_subject( $v ) {
 		$v = trim( sanitize_text_field( (string) $v ) );
 		return '' === $v ? null : mb_substr( $v, 0, FC_DB::MAX_SUBJECT );
+	}
+
+	/**
+	 * Texte libre d'un commentaire, gardé tel qu'il a été tapé (« <3 », « 12 € < 15 € ») :
+	 * il est toujours échappé à l'affichage. Seuls les caractères de contrôle et les lignes vides en trop partent.
+	 */
+	public static function plain_text( $v ) {
+		$v = wp_check_invalid_utf8( str_replace( array( "\r\n", "\r" ), "\n", (string) $v ) );
+		$v = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $v );
+		return trim( preg_replace( "/\n{3,}/", "\n\n", $v ) );
 	}
 
 	public static function clean_folder( $v ) {
@@ -285,7 +300,10 @@ class FC_REST {
 		$att = media_handle_upload(
 			'fc_file',
 			0,
-			array( 'post_title' => $title ? $title : 'Visuel du feed' ),
+			array(
+				'post_title'  => $title ? $title : 'Visuel du feed',
+				'post_status' => 'private', // absent de l'API publique des médias et des pages de pièce jointe
+			),
 			array(
 				'test_form' => false,
 				'mimes'     => array(
@@ -325,10 +343,10 @@ class FC_REST {
 		return $dir;
 	}
 
-	/** Supprime les envois abandonnés depuis plus d'un jour. */
+	/** Supprime les envois abandonnés (rien reçu depuis 2 heures). */
 	private static function sweep_tmp( $dir ) {
 		foreach ( (array) glob( $dir . '/*.part' ) as $f ) {
-			if ( $f && filemtime( $f ) < time() - DAY_IN_SECONDS ) {
+			if ( $f && filemtime( $f ) < time() - 2 * HOUR_IN_SECONDS ) {
 				wp_delete_file( $f );
 			}
 		}
@@ -343,7 +361,30 @@ class FC_REST {
 		if ( 'ftyp' === substr( $h, 4, 4 ) ) {
 			return 'qt  ' === substr( $h, 8, 4 ) ? 'mov' : 'mp4';
 		}
-		return "\x1A\x45\xDF\xA3" === substr( $h, 0, 4 ) ? 'webm' : null;
+		if ( "\x1A\x45\xDF\xA3" !== substr( $h, 0, 4 ) ) {
+			return null;
+		}
+		return 'webm';
+	}
+
+	/** Une vraie vidéo : l'analyse du fichier y trouve une durée ou une taille d'image. */
+	private static function is_real_video( $path ) {
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		$m = wp_read_video_metadata( $path );
+		return is_array( $m ) && ( ! empty( $m['length'] ) || ! empty( $m['width'] ) );
+	}
+
+	/** Octets envoyés par un compte client ces dernières 24 heures. */
+	private static function sent_today( $uid ) {
+		$log = get_user_meta( $uid, 'fc_upload_log', true );
+		$log = is_array( $log ) ? $log : array();
+		$day = time() - DAY_IN_SECONDS;
+		return array_filter(
+			$log,
+			function ( $e ) use ( $day ) {
+				return is_array( $e ) && (int) ( $e[0] ?? 0 ) > $day;
+			}
+		);
 	}
 
 	/**
@@ -386,11 +427,34 @@ class FC_REST {
 		if ( is_wp_error( $dir ) ) {
 			return $dir;
 		}
-		$part = $dir . '/' . get_current_user_id() . '-' . $tile_id . '-' . $token . '.part';
+		$uid     = get_current_user_id();
+		$part    = $dir . '/' . $uid . '-' . $tile_id . '-' . $token . '.part';
+		$replace = (int) $req->get_param( 'replace' );
 		if ( 0 === $offset ) {
 			self::sweep_tmp( $dir );
 			if ( file_exists( $part ) ) {
 				wp_delete_file( $part );
+			}
+			if ( ! $replace && count( FC_DB::slides_of( $tile_id ) ) >= self::MAX_SLIDES ) {
+				return new WP_Error( 'fc_too_many', 'Ce post a déjà ' . self::MAX_SLIDES . ' visuels, le maximum d’un carrousel Instagram.', array( 'status' => 400 ) );
+			}
+			// Ses envois interrompus (rien reçu depuis 10 min) ne comptent plus : seuls les envois vivants sont limités.
+			$mine = array_filter( (array) glob( $dir . '/' . $uid . '-*.part' ) );
+			foreach ( $mine as $k => $f ) {
+				if ( filemtime( $f ) < time() - 10 * MINUTE_IN_SECONDS ) {
+					wp_delete_file( $f );
+					unset( $mine[ $k ] );
+				}
+			}
+			if ( count( $mine ) >= self::MAX_PARTS ) {
+				return new WP_Error( 'fc_busy', 'Plusieurs envois sont déjà en cours : attendez qu’ils se terminent.', array( 'status' => 429 ) );
+			}
+			if ( ! $c['manage'] ) {
+				$budget = (int) apply_filters( 'fc_client_daily_bytes', self::CLIENT_DAY, $uid );
+				$sent   = array_sum( array_map( function ( $e ) { return (int) ( $e[1] ?? 0 ); }, self::sent_today( $uid ) ) );
+				if ( $sent + $total > $budget ) {
+					return new WP_Error( 'fc_quota', 'La limite d’envoi de la journée est atteinte (' . size_format( $budget ) . '). Réessayez demain ou contactez l’agence.', array( 'status' => 429 ) );
+				}
 			}
 		}
 		clearstatcache( true, $part );
@@ -435,9 +499,9 @@ class FC_REST {
 				'mov'  => 'video/quicktime',
 				'webm' => 'video/webm',
 			);
-			if ( ! $ext ) {
+			if ( ! $ext || ! self::is_real_video( $part ) ) {
 				wp_delete_file( $part );
-				return new WP_Error( 'fc_bad_file', "Ce fichier n'est pas une vidéo MP4, MOV ou WebM.", array( 'status' => 400 ) );
+				return new WP_Error( 'fc_bad_file', "Ce fichier n'est pas une vidéo MP4, MOV ou WebM lisible.", array( 'status' => 400 ) );
 			}
 		} else {
 			$info  = @getimagesize( $part ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
@@ -457,9 +521,18 @@ class FC_REST {
 				'webp' => 'image/webp',
 			);
 		}
+		if ( ! $replace && count( FC_DB::slides_of( $tile_id ) ) >= self::MAX_SLIDES ) {
+			wp_delete_file( $part );
+			return new WP_Error( 'fc_too_many', 'Ce post a déjà ' . self::MAX_SLIDES . ' visuels, le maximum d’un carrousel Instagram.', array( 'status' => 400 ) );
+		}
 		$att = self::sideload( $part, 'feed-' . strtolower( wp_generate_password( 20, false, false ) ) . '.' . $ext, $mimes, $title, $tile_id, $c['feed']->id );
 		if ( is_wp_error( $att ) ) {
 			return $att;
+		}
+		if ( ! $c['manage'] ) {
+			$log   = self::sent_today( $uid );
+			$log[] = array( time(), $total );
+			update_user_meta( $uid, 'fc_upload_log', array_slice( array_values( $log ), -200 ) );
 		}
 
 		$warning = null;
@@ -480,10 +553,10 @@ class FC_REST {
 			'type'      => $type,
 			'name'      => $name,
 		);
-		$old    = (int) $req->get_param( 'replace' ) ? FC_DB::slide( (int) $req->get_param( 'replace' ) ) : null;
+		$old    = $replace ? FC_DB::slide( $replace ) : null;
 		if ( $old && (int) $old->tile_id === $tile_id ) {
 			$fields['pos'] = (float) $old->pos;
-			FC_DB::delete_slide( $old );
+			FC_DB::delete_slide( $old, $c['manage'] ? 0 : $uid );
 		}
 		FC_DB::add_slide( $tile_id, $fields );
 		FC_DB::sync_cover( $tile_id );
@@ -517,7 +590,11 @@ class FC_REST {
 				),
 			);
 		};
+		$only_mimes = function () use ( $mimes ) {
+			return $mimes;
+		};
 		add_filter( 'intermediate_image_sizes_advanced', $only_grid, 999 );
+		add_filter( 'upload_mimes', $only_mimes, 999 );
 		$att = media_handle_sideload(
 			array(
 				'name'     => $filename,
@@ -525,11 +602,9 @@ class FC_REST {
 			),
 			0,
 			$title,
-			array(
-				'test_form' => false,
-				'mimes'     => $mimes,
-			)
+			array( 'post_status' => 'private' )
 		);
+		remove_filter( 'upload_mimes', $only_mimes, 999 );
 		remove_filter( 'intermediate_image_sizes_advanced', $only_grid, 999 );
 		if ( file_exists( $path ) ) {
 			wp_delete_file( $path );
@@ -577,7 +652,7 @@ class FC_REST {
 		if ( ! $c['arrange'] ) {
 			return self::deny();
 		}
-		FC_DB::delete_slide( $s );
+		FC_DB::delete_slide( $s, $c['manage'] ? 0 : $c['uid'] );
 		FC_DB::sync_cover( (int) $s->tile_id );
 		return array(
 			'tile'    => FC_DB::tile_js( FC_DB::tile( (int) $s->tile_id ) ),
@@ -598,10 +673,10 @@ class FC_REST {
 		$fields    = array(
 			'validated'   => $validated ? 1 : 0,
 			'changes'     => ! $validated && ! empty( $p['changes'] ) ? 1 : 0,
-			'remark'      => mb_substr( sanitize_textarea_field( (string) ( $p['remark'] ?? '' ) ), 0, 4000 ),
+			'remark'      => '',
 			'reviewed_at' => (int) round( microtime( true ) * 1000 ),
 			'by_user'     => $c['uid'],
-			'by_name'     => $user ? $user->display_name : '',
+			'by_name'     => FC_DB::person_name( $user ),
 		);
 		FC_DB::save_review( (int) $c['tile']->id, $fields );
 		FC_Notify::record(
@@ -613,11 +688,73 @@ class FC_REST {
 				'date'      => $c['tile']->pdate,
 				'validated' => (bool) $fields['validated'],
 				'changes'   => (bool) $fields['changes'],
-				'remark'    => $fields['remark'],
 			)
 		);
 		return array(
 			'review'  => FC_DB::review_js( (object) $fields ),
+			'version' => FC_DB::bump( $c['feed']->id ),
+		);
+	}
+
+	/* ---------- commentaires : l'agence comme le client écrivent sous chaque post ---------- */
+
+	const MAX_COMMENT = 4000;
+
+	public static function add_comment( WP_REST_Request $req ) {
+		$c = self::tile_ctx( $req['tile'] );
+		if ( is_wp_error( $c ) ) {
+			return $c;
+		}
+		$p    = self::params( $req );
+		$body = self::plain_text( $p['body'] ?? '' );
+		if ( '' === $body ) {
+			return new WP_Error( 'fc_empty', 'Le commentaire est vide.', array( 'status' => 400 ) );
+		}
+		$body = mb_substr( $body, 0, self::MAX_COMMENT );
+		$user = wp_get_current_user();
+		$id   = FC_DB::add_comment(
+			(int) $c['tile']->id,
+			array(
+				'user_id'    => $c['uid'],
+				'author'     => FC_DB::person_name( $user ),
+				'role'       => $c['manage'] ? 'agency' : 'client',
+				'body'       => $body,
+				'created_at' => (int) round( microtime( true ) * 1000 ),
+			)
+		);
+		FC_Notify::record(
+			$c['feed'],
+			'comment',
+			array(
+				'comment' => $id,
+				'tile'    => (int) $c['tile']->id,
+				'subject' => $c['tile']->subject,
+				'date'    => $c['tile']->pdate,
+				'remark'  => $body,
+			)
+		);
+		return array(
+			'comment' => FC_DB::comment_js( FC_DB::comment( $id ) ),
+			'version' => FC_DB::bump( $c['feed']->id ),
+		);
+	}
+
+	/** Chacun peut retirer ses propres commentaires ; l'agence peut retirer tous ceux de ses espaces. */
+	public static function delete_comment( WP_REST_Request $req ) {
+		$row = FC_DB::comment( (int) $req['comment'] );
+		if ( ! $row ) {
+			return new WP_Error( 'fc_not_found', 'Ce commentaire a déjà été supprimé.', array( 'status' => 404 ) );
+		}
+		$c = self::tile_ctx( (int) $row->tile_id );
+		if ( is_wp_error( $c ) ) {
+			return $c;
+		}
+		if ( ! $c['manage'] && (int) $row->user_id !== (int) $c['uid'] ) {
+			return self::deny();
+		}
+		FC_DB::delete_comment( $row->id );
+		return array(
+			'deleted' => (string) $row->id,
 			'version' => FC_DB::bump( $c['feed']->id ),
 		);
 	}
@@ -748,17 +885,33 @@ class FC_REST {
 
 		$r = json_decode( (string) $req->get_param( 'review' ), true );
 		if ( is_array( $r ) && ( ! empty( $r['validated'] ) || ! empty( $r['changes'] ) || ! empty( $r['remark'] ) ) ) {
+			$at      = max( 0, (int) ( $r['at'] ?? 0 ) );
+			$by_name = mb_substr( sanitize_text_field( (string) ( $r['byName'] ?? '' ) ), 0, 190 );
 			FC_DB::save_review(
 				$id,
 				array(
 					'validated'   => ! empty( $r['validated'] ) ? 1 : 0,
 					'changes'     => empty( $r['validated'] ) && ! empty( $r['changes'] ) ? 1 : 0,
-					'remark'      => mb_substr( sanitize_textarea_field( (string) ( $r['remark'] ?? '' ) ), 0, 4000 ),
-					'reviewed_at' => max( 0, (int) ( $r['at'] ?? 0 ) ),
+					'remark'      => '',
+					'reviewed_at' => $at,
 					'by_user'     => null,
-					'by_name'     => mb_substr( sanitize_text_field( (string) ( $r['byName'] ?? '' ) ), 0, 190 ),
+					'by_name'     => $by_name,
 				)
 			);
+			// L'ancienne remarque du client devient le premier commentaire du post.
+			$remark = self::plain_text( $r['remark'] ?? '' );
+			if ( '' !== $remark ) {
+				FC_DB::add_comment(
+					$id,
+					array(
+						'user_id'    => null,
+						'author'     => '' !== $by_name ? $by_name : 'Client',
+						'role'       => 'client',
+						'body'       => mb_substr( $remark, 0, self::MAX_COMMENT ),
+						'created_at' => $at,
+					)
+				);
+			}
 		}
 		return array(
 			'tile'    => FC_DB::tile_js( FC_DB::tile( $id ) ),
@@ -892,8 +1045,8 @@ class FC_REST {
 		if ( is_array( $p['answers'] ?? null ) ) {
 			foreach ( $p['answers'] as $id => $val ) {
 				$id = (string) $id;
-				if ( ! preg_match( '/^q[0-9a-f]{10}$/', $id ) ) {
-					continue;
+				if ( ! isset( $known[ $id ] ) && ! isset( $answers[ $id ] ) ) {
+					continue; // seulement les questions du formulaire (ou d'anciennes réponses déjà enregistrées)
 				}
 				$val = mb_substr( trim( sanitize_textarea_field( (string) $val ) ), 0, 5000 );
 				if ( '' === $val ) {
@@ -963,7 +1116,10 @@ class FC_REST {
 		$att = media_handle_upload(
 			'fc_file',
 			0,
-			array( 'post_title' => $title ),
+			array(
+				'post_title'  => $title,
+				'post_status' => 'private',
+			),
 			array(
 				'test_form' => false,
 				'mimes'     => array( 'pdf' => 'application/pdf' ),

@@ -2,7 +2,7 @@
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.1.0
+Stable tag: 2.2.0
 License: GPLv2 or later
 
 Espace client aux couleurs de M.AD : questionnaire de démarrage, stratégie, calendrier, feed Instagram à valider et statistiques.
@@ -10,10 +10,11 @@ Espace client aux couleurs de M.AD : questionnaire de démarrage, stratégie, ca
 == Description ==
 
 * Un espace par client, qui ne voit que le sien. Deux types d'espace : « Maison d'édition » (Feed à valider, Calendrier) ou « Client local » (Questionnaire, Stratégie, Calendrier, Feed à valider, Statistiques). Les onglets s'ajustent client par client.
-* Feed à valider : grille façon profil Instagram, validation en un clic, remarques, glisser-déposer. La fiche se ferme quand on clique sur « Enregistrer ».
+* Feed à valider : grille façon profil Instagram, validation en un clic, glisser-déposer. La fiche se ferme quand on clique sur « Enregistrer ».
+* Commentaires sous chaque post, écrits par l'agence comme par le client, chacun signé de son nom et d'un badge.
 * Carrousels et vidéos : chaque post contient ses images (carrousel) ou sa vidéo, visibles directement dans sa fiche. Vidéos jusqu'à 300 Mo, envoyées en plusieurs morceaux.
 * Import Excel ou CSV des posts (modèle fourni), sans doublons à la réimportation.
-* Calendrier mensuel des posts. Sur téléphone, il s'affiche en liste.
+* Calendrier mensuel des posts : glisser un post sur un autre jour le range aussi dans le feed. Sur téléphone, il s'affiche en liste.
 * Questionnaire de démarrage à remplir en plusieurs fois, avec enregistrement automatique.
 * Stratégie en PDF, lisible dans la page et téléchargeable. Les versions précédentes sont conservées.
 * Statistiques mensuelles : chiffres clés, évolution, courbe, tableau et commentaire du mois.
@@ -30,12 +31,17 @@ Espace client aux couleurs de M.AD : questionnaire de démarrage, stratégie, ca
 
 == Bon à savoir ==
 
-* Les visuels et les PDF sont rangés dans la médiathèque sous un nom aléatoire.
+* Les visuels et les PDF sont rangés dans la médiathèque sous un nom aléatoire, en privé : ils n'apparaissent pas dans l'API publique des médias.
 * Supprimer l'extension ne supprime pas les données (tables wp_fc_*), pour éviter toute perte accidentelle.
 * Si les e-mails n'arrivent pas, installer une extension SMTP (par exemple WP Mail SMTP).
 * Les polices Archivo, Libre Caslon Text et Beth Ellen sont sous licence SIL Open Font License (voir assets/fonts).
 
 == Changelog ==
+
+= 2.2.0 =
+* Commentaires sous chaque post, par l'agence et par le client, signés et datés. Les remarques existantes deviennent des commentaires.
+* Calendrier : changer la date d'un post le range aussi dans le feed ; garder un post sur ‹ ou › change de mois pendant le glissement.
+* Sécurité : fichiers des espaces en privé (absents de /wp-json/wp/v2/media), compatibilité avec les extensions anti-force brute, limites d'envoi, vidéo vérifiée, lien de déconnexion réparé, onglets masqués sans données, profil client verrouillé, protection contre l'affichage dans un cadre.
 
 = 2.1.0 =
 * Carrousels de plusieurs images et vidéos lisibles directement dans la fiche du post (plus besoin de lien Drive).
