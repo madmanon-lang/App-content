@@ -14,13 +14,13 @@ $tabs = $boot['state']['space']['tabs'];
   <nav id="topnav" aria-label="Compte"></nav>
 </div></header>
 
-<section class="hero">
+<section class="hero"><div class="hero-card">
   <div>
-    <p class="manu tilt">bonjour <?php echo esc_html( $boot['user']['first'] ); ?> !</p>
+    <p class="hello">Bonjour <?php echo esc_html( $boot['user']['first'] ); ?>,</p>
     <h1 id="title"><?php echo esc_html( $boot['feedName'] ); ?></h1>
   </div>
   <div class="side" id="heroSide"></div>
-</section>
+</div></section>
 
 <nav class="views" aria-label="Rubriques"><div class="views-in" id="vtabs" role="tablist">
 <?php foreach ( $tabs as $t ) : ?>
@@ -54,7 +54,7 @@ $tabs = $boot['state']['space']['tabs'];
 <?php if ( in_array( 'feed', $tabs, true ) ) : ?>
 <section class="view" id="v-feed" role="tabpanel" aria-labelledby="tab-feed" hidden><div class="narrow">
   <div class="head">
-    <div><p class="eyebrow">votre feed Instagram</p><h2 class="h">Feed à valider</h2></div>
+    <div><p class="eyebrow">votre feed Instagram</p><h2 class="h">Feed <em>à valider</em></h2></div>
     <ul class="counts" id="counts"></ul>
   </div>
   <nav class="months" id="months" aria-label="Aller à un mois"></nav>

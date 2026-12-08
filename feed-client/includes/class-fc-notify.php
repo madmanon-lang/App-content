@@ -114,22 +114,22 @@ class FC_Notify {
 			$link    = add_query_arg( 'fc_feed', $feed_id, FC_Front::page_url() );
 			$subject = sprintf( '[%s] %s : %s', $name, implode( ', ', $users ), implode( ', ', $parts ) );
 
-			$html = self::section( '✓ Validés', $ok, '#AFA54B' )
-				. self::section( '✎ À modifier', $fix, '#F0A0AF' )
-				. self::section( 'Commentaires', $comments, '#FFEBCD' )
-				. self::section( 'Visuels déposés', $uploads, '#FFEBCD' );
+			$html = self::section( '✓ Validés', $ok, '#D3E4C6' )
+				. self::section( '✎ À modifier', $fix, '#F5D5C6' )
+				. self::section( 'Commentaires', $comments, '#D5DCEF' )
+				. self::section( 'Visuels déposés', $uploads, '#ECE9E0' );
 			if ( $quiz ) {
-				$html .= '<h3 style="font:700 15px Arial,sans-serif;margin:22px 0 8px;color:#550F00">Questionnaire de démarrage envoyé</h3><p style="margin:0">'
-					. (int) ( $quiz['answered'] ?? 0 ) . ' réponse(s). <a href="' . esc_url( $link . '#questionnaire' ) . '" style="color:#550F00">Lire les réponses</a></p>';
+				$html .= '<h3 style="font:700 16px/1.2 Arial,Helvetica,sans-serif;letter-spacing:-.02em;margin:24px 0 8px;color:#141414">Questionnaire de démarrage envoyé</h3><p style="margin:0">'
+					. (int) ( $quiz['answered'] ?? 0 ) . ' réponse(s). <a href="' . esc_url( $link . '#questionnaire' ) . '" style="color:#2E44B5">Lire les réponses</a></p>';
 			}
 
-			$body = '<div style="background:#FFEBCD;padding:24px;font:15px/1.5 Georgia,serif;color:#411E1E">'
-				. '<div style="max-width:560px;margin:0 auto;background:#fff">'
-				. '<div style="background:#550F00;color:#F0A0AF;padding:18px 22px;font:900 18px Arial,sans-serif;text-transform:uppercase;letter-spacing:-.02em">' . esc_html( $name ) . '</div>'
-				. '<div style="padding:20px 22px">'
+			$body = '<div style="background:#F5F3EC;padding:28px 16px;font:15px/1.55 Arial,Helvetica,sans-serif;color:#141414">'
+				. '<div style="max-width:560px;margin:0 auto;background:#fff;border-radius:22px;overflow:hidden;border:1px solid #e4e1d8">'
+				. '<div style="background:#D5DCEF;color:#141414;padding:22px 24px"><div style="font:11px/1 Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.08em;margin:0 0 8px">Espace client</div><div style="font:700 24px/1.05 Arial,Helvetica,sans-serif;letter-spacing:-.04em">' . esc_html( $name ) . '</div></div>'
+				. '<div style="padding:22px 24px 26px">'
 				. '<p style="margin:0 0 6px"><strong>' . esc_html( implode( ', ', $users ) ) . '</strong> vient de mettre à jour son espace client.</p>'
 				. $html
-				. '<p style="margin:26px 0 0"><a href="' . esc_url( $link ) . '" style="display:inline-block;background:#550F00;color:#F0A0AF;padding:12px 20px;text-decoration:none;font:900 13px Arial,sans-serif;text-transform:uppercase">Ouvrir l’espace client</a></p>'
+				. '<p style="margin:26px 0 0"><a href="' . esc_url( $link ) . '" style="display:inline-block;background:#141414;color:#F5F3EC;padding:13px 22px;border-radius:999px;text-decoration:none;font:12px/1 Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.07em">Ouvrir l’espace client</a></p>'
 				. '</div></div></div>';
 
 			wp_mail( self::to(), $subject, $body, array( 'Content-Type: text/html; charset=UTF-8' ) );
@@ -156,10 +156,10 @@ class FC_Notify {
 			$d   = ! empty( $e['date'] ) ? self::day( $e['date'] ) : '';
 			$txt = (string) ( $e['remark'] ?? '' );
 			$txt = mb_strlen( $txt ) > 300 ? rtrim( mb_substr( $txt, 0, 300 ) ) . '…' : $txt;
-			$li .= '<li style="padding:8px 0;border-top:1px solid #eadfcd"><strong>' . esc_html( $e['subject'] ?? '' ) . '</strong>'
-				. ( $d ? ' <span style="color:#8a7468">· ' . esc_html( $d ) . '</span>' : '' )
+			$li .= '<li style="padding:9px 0;border-top:1px solid #ebe8e0"><strong>' . esc_html( $e['subject'] ?? '' ) . '</strong>'
+				. ( $d ? ' <span style="color:#5E5B54">· ' . esc_html( $d ) . '</span>' : '' )
 				. ( '' !== $txt ? '<br><em style="white-space:pre-line">« ' . esc_html( $txt ) . ' »</em>' : '' ) . '</li>';
 		}
-		return '<h3 style="font:700 15px Arial,sans-serif;margin:22px 0 8px;color:#550F00"><span style="display:inline-block;width:10px;height:10px;background:' . esc_attr( $color ) . ';margin-right:8px;border:1px solid #411E1E"></span>' . esc_html( $title ) . '</h3><ul style="list-style:none;margin:0;padding:0">' . $li . '</ul>';
+		return '<h3 style="font:700 16px/1.2 Arial,Helvetica,sans-serif;letter-spacing:-.02em;margin:24px 0 8px;color:#141414"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' . esc_attr( $color ) . ';margin-right:8px;border:1px solid rgba(20,20,20,.25)"></span>' . esc_html( $title ) . '</h3><ul style="list-style:none;margin:0;padding:0">' . $li . '</ul>';
 	}
 }

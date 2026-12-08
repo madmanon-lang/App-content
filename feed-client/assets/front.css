@@ -1,34 +1,34 @@
-/* Espace client M.AD : polices hébergées avec l'extension (aucun appel à Google), page plein écran et connexion, version sombre. */
-@font-face{font-family:"MAD Archivo";font-style:normal;font-weight:500 900;font-display:swap;src:url(fonts/archivo.woff2) format("woff2")}
-@font-face{font-family:"MAD Caslon";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/caslon.woff2) format("woff2")}
-@font-face{font-family:"MAD Caslon";font-style:italic;font-weight:400;font-display:swap;src:url(fonts/caslon-italic.woff2) format("woff2")}
-@font-face{font-family:"MAD Caslon";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/caslon-bold.woff2) format("woff2")}
-@font-face{font-family:"MAD Beth Ellen";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/beth-ellen.woff2) format("woff2")}
+/* Espace client : polices hébergées avec l'extension (aucun appel à Google), page plein écran et connexion.
+   Style clair : fond crème, encre presque noire, accent bleu pervenche ; Inter Tight, Instrument Serif italique, JetBrains Mono. */
+@font-face{font-family:"FC Inter Tight";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/inter-tight.woff2) format("woff2")}
+@font-face{font-family:"FC Instrument Serif";font-style:italic;font-weight:400;font-display:swap;src:url(fonts/instrument-serif-italic.woff2) format("woff2")}
+@font-face{font-family:"FC JetBrains Mono";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/jetbrains-mono.woff2) format("woff2")}
 
-body.fc-full{margin:0;background:#170A08;color:#FFEBCD;min-height:100vh}
+body.fc-full{margin:0;background:#F5F3EC;color:#141414;min-height:100vh}
 
-.fc-login{--fc-bg:#170A08;--fc-surface:#24120E;--fc-fg:#FFEBCD;--fc-muted:rgba(255,235,205,.66);--fc-line:rgba(255,235,205,.18);
-  --fc-rouge:#550F00;--fc-rose:#F0A0AF;
-  display:flex;justify-content:center;padding:clamp(24px,8vh,96px) 16px;
-  font-family:"MAD Caslon","Libre Caslon Text",Georgia,serif;font-size:16px;line-height:1.55;color:var(--fc-fg);text-align:left}
+.fc-login{--fc-bg:#F5F3EC;--fc-card:#FFFFFF;--fc-ink:#141414;--fc-muted:#5E5B54;--fc-line:rgba(20,20,20,.14);--fc-line2:rgba(20,20,20,.28);
+  --fc-blue:#D5DCEF;--fc-cobalt:#2E44B5;
+  display:flex;justify-content:center;padding:clamp(24px,9vh,110px) 16px;
+  font-family:"FC Inter Tight","Inter Tight",Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:16px;line-height:1.5;color:var(--fc-ink);text-align:left}
 .fc-login *{box-sizing:border-box}
-.fc-card{width:100%;max-width:420px;background:var(--fc-surface);border:1px solid var(--fc-line);border-top:6px solid var(--fc-rouge);padding:30px 28px 26px;display:flex;flex-direction:column;gap:14px}
-.fc-logo{display:block;height:46px;width:auto;max-width:180px;margin:0 0 6px;object-fit:contain;object-position:left}
-.fc-manu{font-family:"MAD Beth Ellen","Beth Ellen",cursive;font-size:20px;line-height:1.2;color:var(--fc-rose);margin:6px 0 -4px;transform:rotate(-4deg);transform-origin:left;display:inline-block}
-.fc-card h1{font-family:"MAD Archivo","Archivo",Arial,sans-serif;font-weight:900;font-size:34px;line-height:.95;letter-spacing:-.03em;text-transform:uppercase;margin:0;color:var(--fc-fg)}
+.fc-card{width:100%;max-width:430px;background:var(--fc-card);border:1px solid var(--fc-line);border-radius:26px;padding:34px 30px 28px;display:flex;flex-direction:column;gap:14px;box-shadow:0 1px 2px rgba(20,20,20,.04),0 18px 40px -26px rgba(20,20,20,.22)}
+.fc-logo{display:block;height:34px;width:auto;max-width:170px;margin:0 0 8px;object-fit:contain;object-position:left;filter:brightness(0)}
+.fc-eyebrow{font-family:"FC JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--fc-ink);margin:0 0 4px}
+.fc-manu{font-family:"FC Instrument Serif","Instrument Serif",Georgia,serif;font-style:italic;font-size:26px;line-height:1;color:var(--fc-ink);margin:4px 0 -6px}
+.fc-card h1{font-weight:700;font-size:40px;line-height:.95;letter-spacing:-.045em;margin:0;color:var(--fc-ink)}
+.fc-card h1 em{font-family:"FC Instrument Serif","Instrument Serif",Georgia,serif;font-weight:400;font-style:italic;letter-spacing:-.01em}
 .fc-card p{margin:0}
-.fc-eyebrow{font-family:"MAD Archivo","Archivo",Arial,sans-serif;font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--fc-rose)}
-.fc-card form{display:flex;flex-direction:column;gap:12px;margin:0}
-.fc-card label{display:flex;flex-direction:column;gap:5px;font-size:14px;color:var(--fc-muted);margin:0}
-.fc-card input[type=text],.fc-card input[type=password]{font-size:16px;font-family:inherit;padding:11px 12px;border:1px solid var(--fc-line);border-radius:0;background:var(--fc-bg);color:var(--fc-fg);width:100%}
-.fc-card input[type=text]:focus,.fc-card input[type=password]:focus{border-color:var(--fc-rose);outline:none}
-.fc-card .fc-remember{flex-direction:row;align-items:center;gap:8px;color:var(--fc-fg);font-size:14px}
-.fc-card .fc-remember input{accent-color:var(--fc-rose);width:16px;height:16px;margin:0}
-.fc-btn{display:inline-flex;justify-content:center;align-items:center;font-family:"MAD Archivo","Archivo",Arial,sans-serif;font-weight:900;font-size:15px;letter-spacing:-.02em;text-transform:uppercase;padding:14px 22px;border-radius:0;border:0;background:var(--fc-rose);color:var(--fc-rouge);cursor:pointer;text-decoration:none;transition:transform .18s ease}
-.fc-btn:hover{transform:rotate(-2deg) scale(1.03)}
-.fc-err{color:#FFEBCD;background:rgba(240,160,175,.16);border-left:4px solid var(--fc-rose);padding:10px 12px;font-size:14px}
+.fc-card form{display:flex;flex-direction:column;gap:12px;margin:6px 0 0}
+.fc-card label{display:flex;flex-direction:column;gap:6px;font-family:"FC JetBrains Mono",ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--fc-muted);margin:0}
+.fc-card input[type=text],.fc-card input[type=password]{font:16px/1.4 inherit;font-family:"FC Inter Tight","Inter Tight",Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;padding:12px 14px;border:1px solid var(--fc-line2);border-radius:14px;background:#fff;color:var(--fc-ink);width:100%}
+.fc-card input[type=text]:focus,.fc-card input[type=password]:focus{border-color:var(--fc-cobalt);box-shadow:0 0 0 3px rgba(46,68,181,.15);outline:none}
+.fc-card .fc-remember{flex-direction:row;align-items:center;gap:8px;color:var(--fc-ink)}
+.fc-card .fc-remember input{accent-color:var(--fc-ink);width:16px;height:16px;margin:0}
+.fc-btn{display:inline-flex;justify-content:center;align-items:center;font-family:"FC JetBrains Mono",ui-monospace,Menlo,monospace;font-size:13px;letter-spacing:.08em;text-transform:uppercase;padding:15px 24px;border-radius:999px;border:1px solid var(--fc-ink);background:var(--fc-ink);color:var(--fc-bg);cursor:pointer;text-decoration:none;transition:background .18s,color .18s}
+.fc-btn:hover{background:var(--fc-blue);color:var(--fc-ink)}
+.fc-err{color:var(--fc-ink);background:#F3D3C4;border-radius:12px;padding:10px 14px;font-size:14px}
 .fc-small{font-size:14px}
-.fc-small a,.fc-card a:not(.fc-btn){color:var(--fc-muted)}
-.fc-small a:hover,.fc-card a:not(.fc-btn):hover{color:var(--fc-fg)}
-.fc-card :focus-visible{outline:3px solid var(--fc-rose);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){.fc-btn{transition:none}.fc-btn:hover{transform:none}}
+.fc-small a,.fc-card a:not(.fc-btn){color:var(--fc-muted);text-underline-offset:3px}
+.fc-small a:hover,.fc-card a:not(.fc-btn):hover{color:var(--fc-ink)}
+.fc-card :focus-visible{outline:2px solid var(--fc-cobalt);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.fc-btn{transition:none}}

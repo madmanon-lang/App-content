@@ -396,8 +396,8 @@ function videoFrame(file){
 // Image de couverture neutre, quand le navigateur ne sait pas lire la vidéo.
 function placeholderPoster(){
   const c=document.createElement("canvas"); c.width=720; c.height=1280;
-  const x=c.getContext("2d"); x.fillStyle="#2D1713"; x.fillRect(0,0,720,1280);
-  x.fillStyle="#F0A0AF"; x.beginPath(); x.moveTo(300,560); x.lineTo(300,720); x.lineTo(430,640); x.closePath(); x.fill();
+  const x=c.getContext("2d"); x.fillStyle="#D5DCEF"; x.fillRect(0,0,720,1280);
+  x.fillStyle="#141414"; x.beginPath(); x.moveTo(300,560); x.lineTo(300,720); x.lineTo(430,640); x.closePath(); x.fill();
   return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error("conversion")),"image/jpeg",.8));
 }
 const kindOf=f=>/^video\//.test(f.type)||/\.(mov|mp4|m4v|webm)$/i.test(f.name)?"video":/^image\//.test(f.type)||/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name)?"image":null;
@@ -900,7 +900,7 @@ function qCount(){
 function renderQuiz(){
   const el=$("quiz"); if(!el||!quiz)return;
   const sub=quiz.status==="submitted", {total,done}=qCount();
-  let h=`<div class="head"><div><p class="eyebrow">pour bien démarrer</p><h2 class="h">Questionnaire de démarrage</h2>
+  let h=`<div class="head"><div><p class="eyebrow">pour bien démarrer</p><h2 class="h">Questionnaire <em>de démarrage</em></h2>
     <p class="lead">${canManage?"Les réponses du client s'enregistrent au fur et à mesure : tu les vois ici même avant qu'il clique sur « Envoyer ».":"Quelques questions pour bien comprendre votre activité et vos envies. Vos réponses s'enregistrent automatiquement : vous pouvez vous arrêter et reprendre quand vous voulez."}</p></div></div>`;
   if(sub)h+=canManage?`<div class="banner"><b>Questionnaire envoyé</b>Le ${esc(when(quiz.submittedAt))}${quiz.byName?" par "+esc(quiz.byName):""}.${quiz.updatedAt>quiz.submittedAt+1000?" Dernière modification le "+esc(when(quiz.updatedAt))+".":""}</div>`
     :`<div class="banner"><b>Merci !</b>Votre questionnaire a bien été envoyé le ${esc(when(quiz.submittedAt))}. Vous pouvez encore compléter vos réponses, puis cliquer sur « Envoyer les modifications ».</div>`;
@@ -982,7 +982,7 @@ function renderStrat(force){
   if(canManage)h+=`<button class="drop" id="pdfDrop" type="button"><b>${cur?"Déposer une nouvelle version":"Déposer la stratégie"}</b><span>Un fichier PDF : glisse-le ici ou clique pour le choisir${max?" ("+max+" maximum)":""}. Le client le voit aussitôt.</span></button>`;
   if(cur)h+=`<iframe class="pdf" src="${esc(cur.url)}#view=FitH" title="${esc(cur.title)}" loading="lazy"></iframe>`;
   else if(canManage)h+=`<p class="hint">Conseil : exporte la stratégie en PDF depuis Canva (Partager → Télécharger → PDF standard) ou Google Docs (Fichier → Télécharger → PDF). Le client la lit directement ici, sur ordinateur comme sur téléphone.</p>`;
-  else h+=`<div class="empty"><p class="manu">bientôt ici !</p><p>Votre stratégie sera déposée ici dès qu'elle sera prête. Vous pourrez la lire en ligne et la télécharger.</p></div>`;
+  else h+=`<div class="empty"><p class="manu">Bientôt ici.</p><p>Votre stratégie sera déposée ici dès qu'elle sera prête. Vous pourrez la lire en ligne et la télécharger.</p></div>`;
   const list=canManage?docs:docs.slice(1);
   if(list.length)h+=`<div class="doclist"><h3>${canManage?"Documents déposés":"Versions précédentes"}</h3><ul style="list-style:none;margin:0;padding:0">${list.map(d=>`<li>
     <span class="tt">${canManage?`<input type="text" value="${esc(d.title)}" data-ren="${d.id}" aria-label="Titre du document">`:`<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a>`}</span>
@@ -1045,11 +1045,11 @@ function renderStats(){
   const present=MK.filter(m=>withData.some(k=>hasStat(k,m)));
   if(!statMetric||!present.includes(statMetric))statMetric=present.includes("followers")?"followers":present[0]||null;
   if(panelOpen===null)panelOpen=canManage&&!withData.length;
-  let h=`<div class="head"><div><p class="eyebrow">vos résultats</p><h2 class="h">Statistiques</h2>${last?`<p class="lead">Vos chiffres Instagram de ${esc(monthName(last).toLowerCase())}${prev?", comparés à "+esc(monthName(prev).toLowerCase()):""}.</p>`:""}</div></div>`;
+  let h=`<div class="head"><div><p class="eyebrow">vos résultats</p><h2 class="h">Vos <em>statistiques</em></h2>${last?`<p class="lead">Vos chiffres Instagram de ${esc(monthName(last).toLowerCase())}${prev?", comparés à "+esc(monthName(prev).toLowerCase()):""}.</p>`:""}</div></div>`;
   if(canManage)h+=statsForm();
   if(!last){
     h+=canManage?'<p class="hint">Saisis les chiffres d\'un mois ci-dessus : ils apparaîtront ici, avec leur évolution, côté client.</p>'
-      :'<div class="empty"><p class="manu">bientôt ici !</p><p>Vos statistiques mensuelles apparaîtront ici : abonnés, comptes touchés, interactions… avec leur évolution mois après mois.</p></div>';
+      :'<div class="empty"><p class="manu">Bientôt ici.</p><p>Vos statistiques mensuelles apparaîtront ici : abonnés, comptes touchés, interactions… avec leur évolution mois après mois.</p></div>';
     el.innerHTML=h; wireStatsForm(); return;
   }
   h+='<div class="kpis">'+MK.filter(m=>hasStat(last,m)).map(m=>{
@@ -1078,7 +1078,7 @@ function spark(vals){
   const lo=Math.min(...vals), hi=Math.max(...vals), W=200, H=30, x=i=>2+i*(W-8)/(vals.length-1), y=v=>hi===lo?H/2:H-4-(v-lo)/(hi-lo)*(H-8);
   const d=vals.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1)).join(" ");
   const lx=x(vals.length-1), ly=y(vals[vals.length-1]);
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><path d="${d}" style="fill:none;stroke:rgba(255,235,205,.38);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round"/><circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.5" style="fill:var(--chart);stroke:var(--bg);stroke-width:2"/></svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><path d="${d}" style="fill:none;stroke:var(--spark);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round"/><circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="3.5" style="fill:var(--chart);stroke:var(--bg);stroke-width:2"/></svg>`;
 }
 function statsTable(keys,present){
   return `<div class="tablewrap"><table class="data"><thead><tr><th>Mois</th>${present.map(m=>`<th class="num">${esc(M[m])}</th>`).join("")}</tr></thead><tbody>${[...keys].reverse().map(k=>`<tr><td>${esc(monthName(k))}</td>${present.map(m=>`<td class="num">${hasStat(k,m)?esc(full(stats[k][m])):"—"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -1113,7 +1113,7 @@ function drawChart(){
     const mm=p.i%12, yy=Math.floor(p.i/12), lab=MONTHS[mm]+(mm===0||j===0?" "+String(yy).slice(2):"");
     return `<text x="${X(p.i).toFixed(1)}" y="${H-8}" text-anchor="middle">${esc(lab)}</text>`;
   }).join("");
-  const grid=ticks.map(t=>`<line x1="${L}" x2="${W-R}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}" style="stroke:rgba(255,235,205,.13);stroke-width:1" shape-rendering="crispEdges"/><text x="${L-8}" y="${Y(t).toFixed(1)}" text-anchor="end" dominant-baseline="middle">${esc(axisNum(t))}</text>`).join("");
+  const grid=ticks.map(t=>`<line x1="${L}" x2="${W-R}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}" style="stroke:var(--gridline);stroke-width:1" shape-rendering="crispEdges"/><text x="${L-8}" y="${Y(t).toFixed(1)}" text-anchor="end" dominant-baseline="middle">${esc(axisNum(t))}</text>`).join("");
   const lp=pts[pts.length-1];
   box.setAttribute("aria-label",M[m]+" : "+pts.map(p=>monthName(p.k)+" "+full(p.v)).join(", ")+". Flèches gauche et droite pour parcourir les mois.");
   box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${grid}${xl}
@@ -1121,7 +1121,7 @@ function drawChart(){
     <path d="${line}" style="fill:none;stroke:var(--chart);stroke-width:2;stroke-linejoin:round;stroke-linecap:round"/>
     <circle cx="${X(lp.i).toFixed(1)}" cy="${Y(lp.v).toFixed(1)}" r="4" style="fill:var(--chart);stroke:var(--surface);stroke-width:2"/>
     <text class="end" x="${(X(lp.i)+10).toFixed(1)}" y="${Y(lp.v).toFixed(1)}" dominant-baseline="middle">${esc(num(lp.v))}</text>
-    <line id="xh" y1="${T}" y2="${H-B}" style="stroke:rgba(255,235,205,.45);stroke-width:1;display:none"/>
+    <line id="xh" y1="${T}" y2="${H-B}" style="stroke:var(--xhair);stroke-width:1;display:none"/>
     <circle id="xd" r="5" style="fill:var(--chart);stroke:var(--surface);stroke-width:2;display:none"/>
     <rect id="hit" x="${L-12}" y="0" width="${W-L-R+24}" height="${H}" style="fill:transparent"/></svg><div class="tip" id="tip" hidden></div>`;
   let sel=-1;
@@ -1171,7 +1171,7 @@ function wireStatsForm(){
     const values={}; let bad=false;
     $$("#statPanel [data-metric]").forEach(i=>{
       const v=i.value.replace(/[\s  ]/g,"").replace(",",".");
-      if(v==="")return; if(!/^-?\d+(\.\d+)?$/.test(v)){bad=true;i.style.borderColor="var(--rose)";return;}
+      if(v==="")return; if(!/^-?\d+(\.\d+)?$/.test(v)){bad=true;i.style.borderColor="var(--err)";return;}
       i.style.borderColor=""; values[i.dataset.metric]=v;
     });
     if(bad){$("sMeta").textContent="Un chiffre n'est pas lisible : utilise seulement des nombres (ex. 1 250 ou 3,5).";return;}

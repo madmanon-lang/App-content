@@ -2,7 +2,7 @@
 
 ## Espace client M.AD : extension WordPress
 
-Extension WordPress qui ajoute à ton site un espace client aux couleurs de M.AD, en version sombre. Chaque client a son espace et ne voit que le sien.
+Extension WordPress qui ajoute à ton site un espace client clair et épuré : fond crème, encre noire, bleu pervenche. Chaque client a son espace et ne voit que le sien.
 
 | Type d'espace | Onglets |
 |---|---|
@@ -18,6 +18,13 @@ Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages
 - **Questionnaire de démarrage** : le client répond à son rythme, ses réponses s'enregistrent toutes seules. Il clique ensuite sur « Envoyer le questionnaire ». Tu vois ses réponses dans son espace, même avant l'envoi. Les questions se modifient dans **Espace client → Réglages**.
 - **Stratégie** : tu déposes un PDF, le client le lit dans la page ou le télécharge. Les versions précédentes restent accessibles.
 - **Statistiques** : tu saisis les chiffres du mois. Le client voit les chiffres clés, leur évolution par rapport au mois précédent, une courbe par indicateur et ton commentaire du mois.
+
+### Nouveautés de la version 2.3
+
+- **Nouveau design clair et épuré**, inspiré de tes références : fond crème, grand bandeau bleu pervenche avec « *Bonjour Julie,* » et le nom du client en très gros, onglets et boutons en pilule, cartes blanches arrondies.
+- **Nouvelles polices**, hébergées avec l'extension : Inter Tight pour les titres et les textes, Instrument Serif en italique pour les mots d'accent, JetBrains Mono pour les petites étiquettes en capitales.
+- La page de connexion, la fiche d'un post, le calendrier, les statistiques et l'e-mail récapitulatif passent aux mêmes couleurs.
+- Aucune donnée ne change : il suffit de remplacer l'extension.
 
 ### Nouveautés de la version 2.2
 
@@ -35,7 +42,7 @@ Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages
 - **« Ajouter une case » devient « Ajouter un post »**. Le titre du nouveau post est sélectionné : tu peux le taper directement.
 - **La fiche se ferme quand on clique sur « Enregistrer »**. Le bouton « ✓ Validé » enregistre en un clic et laisse la fiche ouverte, pour passer au post suivant.
 - **Notifications par e-mail** quand un client valide, demande une modification, écrit un commentaire, dépose un visuel ou envoie son questionnaire.
-- **Design M.AD sombre** : rouge, rose, vert et beige de ta charte, titres en Archivo, textes en Libre Caslon, mots manuscrits en Beth Ellen. Le logo rose de ton thème est repris automatiquement.
+- **Design clair (2.3)** : fond crème, encre presque noire et bleu pervenche, cartes arrondies et boutons en pilule. Titres en Inter Tight serré avec des mots en Instrument Serif italique (« Feed *à valider* »), petites étiquettes en JetBrains Mono. Les statuts gardent une pastille de couleur douce et leur libellé : vert « Validé », pêche « À modifier », pervenche « À valider ». Le logo de ton thème est repris automatiquement et affiché en noir.
 - **Textes côté client au vouvoiement.**
 
 ### Carrousels et vidéos
@@ -56,7 +63,7 @@ Chaque post contient ses vrais visuels : une image, un carrousel de plusieurs im
 - Chaque post a sa discussion. Le client écrit ce qu'il veut changer ou pose une question, tu réponds au même endroit.
 - Chaque commentaire affiche son auteur, la date et un badge : le nom de ton site (par exemple « M.AD ») pour toi, « Client » pour lui. Le badge dépend du compte, pas du nom affiché : un client ne peut pas se faire passer pour l'agence.
 - Quand le client coche « ✎ Modifications », le curseur se place directement dans le champ du commentaire.
-- Dans la grille, une bulle indique le nombre de commentaires. Elle passe en rose quand le dernier vient de l'autre personne : une réponse est attendue.
+- Dans la grille, une bulle indique le nombre de commentaires. Elle passe en bleu quand le dernier vient de l'autre personne : une réponse est attendue.
 - Chacun peut supprimer ses propres commentaires. Toi, tu peux supprimer tous ceux de tes espaces.
 - Un commentaire en cours d'écriture n'est pas effacé par les mises à jour automatiques de la page.
 - Les remarques laissées avec les versions précédentes deviennent automatiquement le premier commentaire de leur post, signées de la même personne.
@@ -127,7 +134,7 @@ Plus tard, ces chiffres pourront être remplis automatiquement depuis Metricool.
 
 - **Reprendre les données de l'artefact Claude** : dans l'artefact, clique sur **Exporter pour OVH**. Ensuite, dans **Espace client → Réglages** de l'espace, utilise **Importer depuis l'artefact Claude**.
 - **Afficher l'outil dans le thème** : décoche « Plein écran » dans **Espace client → Réglages**. L'outil reste isolé du thème : ses styles ne bougent pas.
-- **Logo** : le logo rose de ton thème est utilisé par défaut. Tu peux en indiquer un autre dans les réglages.
+- **Logo** : le logo de ton thème est utilisé par défaut, affiché en noir sur le fond crème. Tu peux en indiquer un autre dans les réglages.
 - **Fichiers** : les images, les vidéos et les PDF sont rangés dans la médiathèque sous un nom aléatoire, en « privé » (voir « Sécurité »).
 - **Place sur l'hébergement** : les vidéos prennent de la place. De temps en temps, supprime les mois passés avec le bouton « Supprimer un mois » : leurs fichiers sont effacés avec eux.
 - **Suppression** : supprimer l'extension ne supprime pas les données (tables `wp_fc_*`), pour éviter de les perdre par accident. Supprimer un espace dans les réglages efface tout son contenu.

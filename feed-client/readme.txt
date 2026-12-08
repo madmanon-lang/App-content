@@ -2,10 +2,10 @@
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.2.0
+Stable tag: 2.3.0
 License: GPLv2 or later
 
-Espace client aux couleurs de M.AD : questionnaire de démarrage, stratégie, calendrier, feed Instagram à valider et statistiques.
+Espace client clair et épuré : questionnaire de démarrage, stratégie, calendrier, feed Instagram à valider et statistiques.
 
 == Description ==
 
@@ -34,9 +34,14 @@ Espace client aux couleurs de M.AD : questionnaire de démarrage, stratégie, ca
 * Les visuels et les PDF sont rangés dans la médiathèque sous un nom aléatoire, en privé : ils n'apparaissent pas dans l'API publique des médias.
 * Supprimer l'extension ne supprime pas les données (tables wp_fc_*), pour éviter toute perte accidentelle.
 * Si les e-mails n'arrivent pas, installer une extension SMTP (par exemple WP Mail SMTP).
-* Les polices Archivo, Libre Caslon Text et Beth Ellen sont sous licence SIL Open Font License (voir assets/fonts).
+* Les polices Inter Tight, Instrument Serif et JetBrains Mono sont sous licence SIL Open Font License (voir assets/fonts).
 
 == Changelog ==
+
+= 2.3.0 =
+* Nouveau design clair : fond crème, encre noire, bleu pervenche, cartes arrondies, boutons en pilule.
+* Nouvelles polices : Inter Tight (titres et textes), Instrument Serif italique (mots d'accent), JetBrains Mono (étiquettes).
+* Logo affiché en noir ; page de connexion, fiche, calendrier, statistiques et e-mail récapitulatif aux nouvelles couleurs.
 
 = 2.2.0 =
 * Commentaires sous chaque post, par l'agence et par le client, signés et datés. Les remarques existantes deviennent des commentaires.

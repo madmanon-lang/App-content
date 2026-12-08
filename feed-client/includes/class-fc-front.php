@@ -100,7 +100,7 @@ class FC_Front {
 	}
 
 	public static function print_preloads() {
-		foreach ( array( 'archivo', 'caslon' ) as $f ) {
+		foreach ( array( 'inter-tight', 'jetbrains-mono', 'instrument-serif-italic' ) as $f ) {
 			printf( '<link rel="preload" href="%s" as="font" type="font/woff2" crossorigin>' . "\n", esc_url( FC_URL . 'assets/fonts/' . $f . '.woff2' ) );
 		}
 	}
@@ -149,7 +149,7 @@ class FC_Front {
 		if ( ! $feeds ) {
 			$html = $manage
 				? '<h1>Aucun espace client</h1><p>Crée le premier espace client depuis l’administration.</p><p><a class="fc-btn" href="' . esc_url( admin_url( 'admin.php?page=feed-client' ) ) . '">Créer un espace</a></p>'
-				: '<p class="fc-manu">bonjour !</p><h1>' . esc_html( $user->display_name ) . '</h1><p>Votre espace client est en cours de préparation. Il apparaîtra ici dès qu’il sera prêt.</p>';
+				: '<p class="fc-manu">Bonjour,</p><h1>' . esc_html( $user->display_name ) . '</h1><p>Votre espace client est en cours de préparation. Il apparaîtra ici dès qu’il sera prêt.</p>';
 			$html .= '<p class="fc-small"><a href="' . esc_url( wp_logout_url( remove_query_arg( 'fc_feed', $here ) ) ) . '">Se déconnecter</a></p>';
 			return self::card( $html );
 		}
@@ -217,7 +217,7 @@ class FC_Front {
 		return ob_get_clean();
 	}
 
-	/** Logo affiché en haut de l'espace : réglage de l'extension, sinon le logo rose du thème M.AD, sinon le logo du site. */
+	/** Logo affiché en haut de l'espace (en noir) : réglage de l'extension, sinon le logo du thème M.AD, sinon le logo du site. */
 	public static function logo_url() {
 		$opt = (string) get_option( 'fc_logo' );
 		if ( $opt ) {
@@ -247,11 +247,9 @@ class FC_Front {
 			<?php $logo = self::logo_url(); ?>
 			<?php if ( $logo ) : ?>
 				<img class="fc-logo skip-lazy no-lazy" data-skip-lazy="1" loading="eager" src="<?php echo esc_url( $logo ); ?>" alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>">
-			<?php else : ?>
-				<p class="fc-eyebrow"><?php echo esc_html( get_bloginfo( 'name' ) ); ?></p>
 			<?php endif; ?>
-			<p class="fc-manu">bienvenue !</p>
-			<h1>Espace client</h1>
+			<p class="fc-eyebrow"><?php echo esc_html( get_bloginfo( 'name' ) ); ?></p>
+			<h1>Votre espace <em>client</em></h1>
 			<?php if ( $failed ) : ?>
 				<p class="fc-err" role="alert">Identifiant ou mot de passe incorrect.</p>
 			<?php endif; ?>

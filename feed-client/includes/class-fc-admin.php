@@ -282,7 +282,7 @@ class FC_Admin {
 					<td><label><input type="checkbox" name="fc_fullscreen" value="1" <?php checked( (bool) get_option( 'fc_fullscreen' ) ); ?>> Plein écran, sans l’en-tête ni le pied de page du thème (recommandé : chargement beaucoup plus rapide)</label></td></tr>
 				<tr><th scope="row"><label for="fc-logo">Logo</label></th>
 					<td><input id="fc-logo" name="fc_logo" type="url" class="large-text" value="<?php echo esc_attr( (string) get_option( 'fc_logo' ) ); ?>" placeholder="<?php echo esc_attr( FC_Front::logo_url() ); ?>">
-					<p class="description">Laisse vide pour utiliser le logo rose de ton thème. Sinon, colle l’adresse d’une image de la médiathèque (de préférence claire, l’espace est sombre).</p></td></tr>
+					<p class="description">Laisse vide pour utiliser le logo de ton thème. Sinon, colle l’adresse d’une image de la médiathèque. Le logo est affiché en noir, sur le fond crème de l’espace.</p></td></tr>
 				<tr><th scope="row"><label for="fc-quiz">Questionnaire de démarrage</label></th>
 					<td><textarea id="fc-quiz" name="fc_questionnaire" rows="18" class="large-text code"><?php echo esc_textarea( (string) get_option( 'fc_questionnaire', FC_DB::default_questionnaire() ) ); ?></textarea>
 					<p class="description">Une question par ligne. Une ligne qui commence par <code>#</code> crée une rubrique. Les réponses déjà données restent lisibles même si tu modifies une question.</p></td></tr>

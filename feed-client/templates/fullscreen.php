@@ -10,7 +10,8 @@ defined( 'ABSPATH' ) || exit;
 <meta charset="<?php bloginfo( 'charset' ); ?>">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#F5F3EC">
 <title><?php echo esc_html( get_bloginfo( 'name' ) . ' – Espace client' ); ?></title>
 <?php wp_site_icon(); ?>
 <?php FC_Front::print_preloads(); ?>
