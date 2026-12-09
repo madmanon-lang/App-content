@@ -2,7 +2,7 @@
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.3.1
+Stable tag: 2.3.2
 License: GPLv2 or later
 
 Espace client clair et épuré : questionnaire de démarrage, stratégie, calendrier, feed Instagram à valider et statistiques.
@@ -37,6 +37,9 @@ Espace client clair et épuré : questionnaire de démarrage, stratégie, calend
 * Les polices Inter Tight, Instrument Serif et JetBrains Mono sont sous licence SIL Open Font License (voir assets/fonts).
 
 == Changelog ==
+
+= 2.3.2 =
+* Visionneuse en grand pour tous les visuels : un clic sur une image seule, une slide de carrousel ou une vidéo l'ouvre en grand. On y fait défiler le carrousel (flèches, clavier, doigt), avec « Slide 2 / 5 » en haut à gauche. Une vidéo se lance quand sa slide s'affiche et s'arrête quand on la quitte.
 
 = 2.3.1 =
 * Vidéos : la fiche n'affiche plus que l'image de couverture, avec un bouton ▶. Un clic ouvre la vidéo en grand dans une fenêtre et la lance ; rien n'est téléchargé avant, et le téléchargement s'arrête à la fermeture.

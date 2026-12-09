@@ -25,6 +25,7 @@ Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages
 - **Nouvelles polices**, hébergées avec l'extension : Inter Tight pour les titres et les textes, Instrument Serif en italique pour les mots d'accent, JetBrains Mono pour les petites étiquettes en capitales.
 - La page de connexion, la fiche d'un post, le calendrier, les statistiques et l'e-mail récapitulatif passent aux mêmes couleurs.
 - **Vidéos plus légères (2.3.1)** : dans la fiche, une vidéo n'est plus qu'une image de couverture avec un bouton ▶. Un clic l'ouvre en grand dans une fenêtre et la lance.
+- **Tout s'ouvre en grand (2.3.2)** : un clic sur une image seule, une slide de carrousel ou une vidéo l'ouvre en grand. On y fait défiler le carrousel, avec « Slide 2 / 5 » en haut à gauche.
 - Aucune donnée ne change : il suffit de remplacer l'extension.
 
 ### Nouveautés de la version 2.2
@@ -51,7 +52,7 @@ Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages
 Chaque post contient ses vrais visuels : une image, un carrousel de plusieurs images (des vidéos peuvent s'y glisser), ou une vidéo.
 
 - **Ajouter** : glisse un ou plusieurs fichiers sur un post de la grille, ou ouvre sa fiche et clique sur **+**. Plusieurs images d'un coup forment un carrousel, dans l'ordre des fichiers.
-- **Voir** : dans la fiche, on fait défiler le carrousel avec les flèches, les points, le clavier ou le doigt sur téléphone, comme sur Instagram. Une vidéo n'affiche que son image de couverture, avec un bouton ▶ : un clic l'ouvre en grand dans une fenêtre et la lance. Échap, la croix ou un clic à côté la ferment, et la fiche reste ouverte. Pour une image, le bouton ⤢ l'ouvre en grand dans un nouvel onglet.
+- **Voir** : dans la fiche, on fait défiler le carrousel avec les flèches, les points, le clavier ou le doigt sur téléphone, comme sur Instagram. Un clic sur n'importe quel visuel (ou sur le bouton ⤢) l'ouvre **en grand**, sur fond sombre : image seule, carrousel ou vidéo. Dans un carrousel, on fait défiler les slides avec les flèches, le clavier ou le doigt, et « Slide 2 / 5 » s'affiche en haut à gauche. Une vidéo n'affiche dans la fiche que son image de couverture avec un bouton ▶ ; en grand, elle se lance toute seule et s'arrête dès qu'on passe à une autre slide. Échap, la croix ou un clic à côté du visuel referment, la fiche reste ouverte et se place sur la dernière slide regardée.
 - **Changer l'ordre** : fais glisser les miniatures sous l'aperçu. La première sert de couverture dans la grille.
 - **Remplacer ou retirer un visuel** : affiche-le, puis clique sur **Remplacer** ou **Retirer**. Tu peux aussi déposer un fichier directement sur sa miniature pour le remplacer.
 - **Vidéos** : envoie-les en **MP4** (export Canva, CapCut ou Premiere), jusqu'à 300 Mo. Elles partent en plusieurs morceaux, donc la limite d'envoi de l'hébergement ne bloque pas. Les `.mov` filmés sur iPhone (format HEVC) ne se lisent pas partout, par exemple dans Chrome sous Windows. L'outil te prévient quand ton navigateur ne sait pas lire une vidéo, mais une vidéo qui se lit chez toi peut ne pas se lire chez ton client : le MP4 est le plus sûr.

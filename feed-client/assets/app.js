@@ -504,7 +504,7 @@ function viewerHtml(t){
   return `<div class="viewer${n>1?" multi":""}" id="viewer" data-key="${key}" tabindex="0" role="region" aria-roledescription="carrousel" aria-label="${label}" style="--vr:${r.toFixed(4)}">
     <div class="track" id="track">${sl.map((x,i)=>`<div class="slide" role="group" aria-label="${i+1} sur ${n}">${x.type==="video"?`<button class="vplay" type="button" data-i="${i}" aria-label="Lire la vidéo${x.name?" "+esc(x.name):""}"><img alt="" decoding="async" ${i<2?"src":"data-src"}="${esc(x.full)}"><span class="pl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg></span><span class="vlab">Vidéo</span></button>`:`<img alt="" decoding="async" ${i<2?"src":"data-src"}="${esc(x.full)}">`}</div>`).join("")}</div>
     ${n>1?`<button class="vnav prev" id="vprev" type="button" aria-label="Visuel précédent">‹</button><button class="vnav next" id="vnext" type="button" aria-label="Visuel suivant">›</button><span class="vcount" id="vcount" aria-hidden="true">1 / ${n}</span><div class="vdots" id="vdots">${sl.map((_,i)=>`<button type="button" data-go="${i}" aria-label="Visuel ${i+1}"></button>`).join("")}</div>`:""}
-    <a class="vzoom" id="vzoom" href="${esc(sl[0].type==="video"?sl[0].video:sl[0].full)}" target="_blank" rel="noopener" title="Ouvrir en grand" aria-label="Ouvrir en grand">⤢</a>
+    <a class="vzoom" id="vzoom" href="${esc(sl[0].type==="video"?sl[0].video:sl[0].full)}" target="_blank" rel="noopener" title="Agrandir" aria-label="Agrandir">⤢</a>
   </div>`;
 }
 function actsHtml(t){
@@ -547,9 +547,10 @@ function wireViewer(t){
   if($("vprev"))$("vprev").onclick=()=>go(vIdx-1);
   if($("vnext"))$("vnext").onclick=()=>go(vIdx+1);
   $$("#vdots button").forEach(d=>{d.onclick=()=>go(+d.dataset.go);});
-  tr.addEventListener("click",e=>{const b=e.target.closest(".vplay");if(b&&sl[+b.dataset.i])playVideo(sl[+b.dataset.i],t);});
-  if($("vzoom"))$("vzoom").addEventListener("click",e=>{const x=sl[vIdx];if(x&&x.type==="video"){e.preventDefault();playVideo(x,t);}});
-  v.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"){e.preventDefault();go(vIdx-1);}else if(e.key==="ArrowRight"){e.preventDefault();go(vIdx+1);}});
+  const big=k=>openLightbox(tiles.find(x=>x.id===t.id)||t,k);
+  tr.addEventListener("click",e=>{const s=e.target.closest(".slide"),k=slides.indexOf(s);if(k>=0)big(k);});
+  if($("vzoom"))$("vzoom").addEventListener("click",e=>{e.preventDefault();big(vIdx);});
+  v.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target===v){e.preventDefault();big(vIdx);}else if(e.key==="ArrowLeft"){e.preventDefault();go(vIdx-1);}else if(e.key==="ArrowRight"){e.preventDefault();go(vIdx+1);}});
   const start=Math.min(vIdx,n-1); show(start);
   if(start)requestAnimationFrame(()=>{tr.scrollLeft=start*tr.clientWidth;});
 }
@@ -567,23 +568,70 @@ function openSheet(id){if(id!==openId){vIdx=0;rmAsk=null;cdelAsk=null;}openId=id
 $("close").onclick=()=>$("dlg").close();
 $("dlg").addEventListener("close",()=>{openId=null;if($("vbox").open)$("vbox").close();});
 
-/* ---------- lecture d'une vidéo, en grand ---------- */
-// La fiche n'affiche que l'image de couverture : la vidéo n'est téléchargée qu'à l'ouverture de cette fenêtre,
-// et le téléchargement s'arrête quand on la ferme.
-function playVideo(x,t){
-  const box=$("vbox"), inn=$("vboxIn");
-  inn.innerHTML=`<video controls playsinline autoplay poster="${esc(x.full)}" src="${esc(x.video)}"${x.w&&x.h?` width="${x.w}" height="${x.h}"`:""}></video>
-    <p class="vbox-err" hidden>Ce navigateur ne sait pas lire cette vidéo. <a href="${esc(x.video)}" download>Télécharger la vidéo</a></p>
-    <p class="vbox-cap">${esc(t&&t.subject||"")}</p>`;
-  const v=inn.querySelector("video");
-  v.addEventListener("error",()=>{v.hidden=true;inn.querySelector(".vbox-err").hidden=false;});
-  if(!box.open)box.showModal();
-  v.focus({preventScroll:true});
+/* ---------- visionneuse en grand : image seule, carrousel ou vidéo ---------- */
+// Un clic sur un visuel de la fiche l'ouvre en grand ; on y fait défiler le carrousel (« Slide 2 / 5 »).
+// Une vidéo n'est téléchargée que quand sa slide est affichée ici, et s'arrête dès qu'on la quitte.
+const PLAY_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>';
+let lb=null;
+const lbIdle=(x,load)=>`<img alt="" decoding="async" ${load?"src":"data-src"}="${esc(x.full)}">`+(x.type==="video"?`<span class="pl" aria-hidden="true">${PLAY_SVG}</span>`:"");
+function lbVideoOn(s,x){
+  if(s.querySelector("video"))return;
+  s.innerHTML=`<video controls playsinline poster="${esc(x.full)}" src="${esc(x.video)}"${x.w&&x.h?` width="${x.w}" height="${x.h}"`:""}></video><p class="vbox-err" hidden>Ce navigateur ne sait pas lire cette vidéo. <a href="${esc(x.video)}" download>Télécharger la vidéo</a></p>`;
+  const v=s.querySelector("video");
+  v.addEventListener("error",()=>{v.hidden=true;s.querySelector(".vbox-err").hidden=false;});
   const p=v.play(); if(p&&p.catch)p.catch(()=>{});
 }
+function lbVideoOff(s,x){
+  const v=s.querySelector("video"); if(!v)return;
+  v.pause(); v.removeAttribute("src"); v.load(); s.innerHTML=lbIdle(x,true);
+}
+function openLightbox(t,i){
+  const sl=slidesOf(t), n=sl.length; if(!n)return;
+  i=Math.max(0,Math.min(n-1,i||0));
+  const box=$("vbox"), inn=$("vboxIn");
+  inn.innerHTML=`${n>1?`<span class="lb-count" id="lbCount" aria-live="polite"></span>`:""}
+    <div class="lb-track" id="lbTrack" tabindex="-1">${sl.map((x,k)=>`<div class="lb-slide${x.type==="video"?" video":""}" role="group" aria-label="Slide ${k+1} sur ${n}">${lbIdle(x,false)}</div>`).join("")}</div>
+    ${n>1?`<button class="lb-nav prev" id="lbPrev" type="button" aria-label="Slide précédente">‹</button><button class="lb-nav next" id="lbNext" type="button" aria-label="Slide suivante">›</button>`:""}
+    <p class="vbox-cap">${esc(t.subject||"")}</p>`;
+  const tr=$("lbTrack"), slides=[...tr.children];
+  const me=lb={i:-1,n,go:null};
+  const show=k=>{
+    lb.i=k;
+    slides.forEach((s,j)=>{
+      if(j>=k-1&&j<=k+1){const im=s.querySelector("img[data-src]");if(im){im.src=im.dataset.src;im.removeAttribute("data-src");}}
+      if(sl[j].type==="video"){if(j===k)lbVideoOn(s,sl[j]);else lbVideoOff(s,sl[j]);}
+    });
+    if($("lbCount"))$("lbCount").textContent="Slide "+(k+1)+" / "+n;
+    if($("lbPrev"))$("lbPrev").disabled=k<=0;
+    if($("lbNext"))$("lbNext").disabled=k>=n-1;
+    // Le bouton désactivé perdrait le focus : on le rend à la visionneuse pour garder les flèches du clavier
+    if(root.activeElement&&root.activeElement.disabled)tr.focus({preventScroll:true});
+  };
+  const go=k=>{k=Math.max(0,Math.min(n-1,k));tr.scrollTo({left:k*tr.clientWidth,behavior:reduceMotion()?"auto":"smooth"});};
+  lb.go=go;
+  let raf=0;
+  tr.addEventListener("scroll",()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{if(lb!==me)return;const k=Math.round(tr.scrollLeft/Math.max(1,tr.clientWidth));if(k!==me.i)show(k);});},{passive:true});
+  if($("lbPrev"))$("lbPrev").onclick=()=>go(me.i-1);
+  if($("lbNext"))$("lbNext").onclick=()=>go(me.i+1);
+  if(!box.open)box.showModal();
+  tr.scrollLeft=i*tr.clientWidth;
+  show(i);
+  tr.focus({preventScroll:true});
+}
 $("vboxClose").onclick=()=>$("vbox").close();
-$("vbox").addEventListener("click",e=>{if(e.target===$("vbox")||e.target===$("vboxIn"))$("vbox").close();});
-$("vbox").addEventListener("close",()=>{const v=$("vboxIn").querySelector("video");if(v){v.pause();v.removeAttribute("src");v.load();}$("vboxIn").innerHTML="";});
+$("vbox").addEventListener("keydown",e=>{
+  if(!lb||lb.n<2||e.target.tagName==="VIDEO")return;
+  if(e.key==="ArrowLeft"){e.preventDefault();lb.go(lb.i-1);}else if(e.key==="ArrowRight"){e.preventDefault();lb.go(lb.i+1);}
+});
+// Un clic à côté du visuel ferme la visionneuse
+$("vbox").addEventListener("click",e=>{const el=e.target;if(el===$("vbox")||el===$("vboxIn")||el.classList.contains("lb-track")||el.classList.contains("lb-slide"))$("vbox").close();});
+$("vbox").addEventListener("close",()=>{
+  $$("#vboxIn video").forEach(v=>{v.pause();v.removeAttribute("src");v.load();});
+  $("vboxIn").innerHTML="";
+  // La fiche se place sur la dernière slide regardée
+  if(lb&&lb.i>=0&&$("dlg").open&&viewerGo)viewerGo(lb.i);
+  lb=null;
+});
 $("dlg").addEventListener("click",e=>{if(e.target===$("dlg"))$("dlg").close();});
 
 function fillSheet(id,refresh){
