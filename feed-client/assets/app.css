@@ -274,7 +274,25 @@ dialog::backdrop{background:rgba(28,30,40,.4);-webkit-backdrop-filter:blur(3px);
 .sthumb .spin{position:absolute;top:50%;left:50%;margin:-7px 0 0 -7px}
 .sadd{flex:0 0 58px;height:72px;padding:0;border:1.5px dashed var(--line2);border-radius:10px;background:none;color:var(--ink);font:300 28px/1 var(--sans);cursor:pointer}
 .sadd:hover,.sadd:focus-visible{border-color:var(--ink);background:var(--paper)}
+.vplay{position:relative;display:block;width:100%;height:100%;padding:0;border:0;background:var(--soft);color:var(--ink);cursor:pointer}
+.vplay .pl{position:absolute;left:50%;top:50%;width:68px;height:68px;margin:-34px 0 0 -34px;border-radius:50%;background:rgba(255,255,255,.95);display:grid;place-items:center;box-shadow:0 12px 30px -10px rgba(0,0,0,.5);transition:transform .18s,background .18s,color .18s}
+.vplay .pl svg{width:26px;height:26px;margin-left:4px}
+.vplay:hover .pl,.vplay:focus-visible .pl{transform:scale(1.07);background:var(--ink);color:#fff}
+.vplay:focus-visible{outline:3px solid var(--cobalt);outline-offset:-3px}
+.vplay .vlab{position:absolute;left:12px;bottom:12px;font:10.5px/1 var(--mono);text-transform:uppercase;letter-spacing:.07em;background:rgba(20,20,20,.72);color:#fff;padding:6px 10px;border-radius:999px;pointer-events:none}
 @media (hover:none){.vnav{display:none}}
+
+/* ---------- vidéo en grand ---------- */
+dialog.vbox{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border-radius:0;background:transparent;box-shadow:none;overflow:hidden;color:#fff}
+dialog.vbox::backdrop{background:rgba(12,12,14,.88);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.vbox-in{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:64px 16px 20px}
+.vbox video{display:block;width:auto;height:auto;max-width:min(100%,1100px);max-height:calc(100% - 40px);border-radius:16px;background:#000;outline:none}
+.vbox .close{top:16px;right:16px;background:#fff;border-color:transparent;color:var(--ink)}
+.vbox .close:hover{background:var(--blue)}
+.vbox-cap{margin:0;font:11px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:rgba(255,255,255,.75);text-align:center;max-width:60ch}
+.vbox-cap:empty{display:none}
+.vbox-err{margin:0;font-size:16px;text-align:center;max-width:44ch;line-height:1.5}
+.vbox-err a{color:#fff;text-underline-offset:3px}
 
 /* ---------- import Excel ---------- */
 .imp{padding:30px 28px 26px;display:flex;flex-direction:column;gap:14px}

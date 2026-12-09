@@ -24,6 +24,7 @@ Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages
 - **Nouveau design clair et épuré**, inspiré de tes références : fond crème, grand bandeau bleu pervenche avec « *Bonjour Julie,* » et le nom du client en très gros, onglets et boutons en pilule, cartes blanches arrondies.
 - **Nouvelles polices**, hébergées avec l'extension : Inter Tight pour les titres et les textes, Instrument Serif en italique pour les mots d'accent, JetBrains Mono pour les petites étiquettes en capitales.
 - La page de connexion, la fiche d'un post, le calendrier, les statistiques et l'e-mail récapitulatif passent aux mêmes couleurs.
+- **Vidéos plus légères (2.3.1)** : dans la fiche, une vidéo n'est plus qu'une image de couverture avec un bouton ▶. Un clic l'ouvre en grand dans une fenêtre et la lance.
 - Aucune donnée ne change : il suffit de remplacer l'extension.
 
 ### Nouveautés de la version 2.2
@@ -50,7 +51,7 @@ Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages
 Chaque post contient ses vrais visuels : une image, un carrousel de plusieurs images (des vidéos peuvent s'y glisser), ou une vidéo.
 
 - **Ajouter** : glisse un ou plusieurs fichiers sur un post de la grille, ou ouvre sa fiche et clique sur **+**. Plusieurs images d'un coup forment un carrousel, dans l'ordre des fichiers.
-- **Voir** : dans la fiche, on fait défiler le carrousel avec les flèches, les points, le clavier ou le doigt sur téléphone, comme sur Instagram. Les vidéos se lisent directement. Le bouton ⤢ ouvre le visuel en grand dans un nouvel onglet.
+- **Voir** : dans la fiche, on fait défiler le carrousel avec les flèches, les points, le clavier ou le doigt sur téléphone, comme sur Instagram. Une vidéo n'affiche que son image de couverture, avec un bouton ▶ : un clic l'ouvre en grand dans une fenêtre et la lance. Échap, la croix ou un clic à côté la ferment, et la fiche reste ouverte. Pour une image, le bouton ⤢ l'ouvre en grand dans un nouvel onglet.
 - **Changer l'ordre** : fais glisser les miniatures sous l'aperçu. La première sert de couverture dans la grille.
 - **Remplacer ou retirer un visuel** : affiche-le, puis clique sur **Remplacer** ou **Retirer**. Tu peux aussi déposer un fichier directement sur sa miniature pour le remplacer.
 - **Vidéos** : envoie-les en **MP4** (export Canva, CapCut ou Premiere), jusqu'à 300 Mo. Elles partent en plusieurs morceaux, donc la limite d'envoi de l'hébergement ne bloque pas. Les `.mov` filmés sur iPhone (format HEVC) ne se lisent pas partout, par exemple dans Chrome sous Windows. L'outil te prévient quand ton navigateur ne sait pas lire une vidéo, mais une vidéo qui se lit chez toi peut ne pas se lire chez ton client : le MP4 est le plus sûr.
@@ -104,7 +105,7 @@ Plus tard, ces chiffres pourront être remplis automatiquement depuis Metricool.
 - La page « Espace client » s'affiche en plein écran, sans le thème ni les scripts des autres extensions. Elle pèse environ 11 Ko compressée, plus le script (32 Ko compressé, gardé en cache par le navigateur) et les visuels.
 - Toutes les données de l'espace sont incluses dans la page : rien à attendre au premier affichage. Chaque onglet n'est dessiné qu'au moment où on l'ouvre.
 - Les images sont réduites dans le navigateur avant l'envoi (1440 px). La grille utilise des miniatures de 640 px qui ne se chargent qu'au défilement.
-- Dans un carrousel, les images se chargent au fur et à mesure qu'on le fait défiler. Une vidéo ne se télécharge que quand on clique sur lecture.
+- Dans un carrousel, les images se chargent au fur et à mesure qu'on le fait défiler. Une vidéo ne se télécharge qu'à l'ouverture de sa fenêtre de lecture, et le téléchargement s'arrête quand on la ferme : la fiche reste légère.
 - Les polices sont fournies avec l'extension : rien n'est chargé depuis Google.
 - Les modifications s'affichent tout de suite et s'enregistrent en arrière-plan. Ce que fait l'autre personne apparaît en moins de 10 secondes.
 

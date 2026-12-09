@@ -2,7 +2,7 @@
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.3.0
+Stable tag: 2.3.1
 License: GPLv2 or later
 
 Espace client clair et épuré : questionnaire de démarrage, stratégie, calendrier, feed Instagram à valider et statistiques.
@@ -37,6 +37,9 @@ Espace client clair et épuré : questionnaire de démarrage, stratégie, calend
 * Les polices Inter Tight, Instrument Serif et JetBrains Mono sont sous licence SIL Open Font License (voir assets/fonts).
 
 == Changelog ==
+
+= 2.3.1 =
+* Vidéos : la fiche n'affiche plus que l'image de couverture, avec un bouton ▶. Un clic ouvre la vidéo en grand dans une fenêtre et la lance ; rien n'est téléchargé avant, et le téléchargement s'arrête à la fermeture.
 
 = 2.3.0 =
 * Nouveau design clair : fond crème, encre noire, bleu pervenche, cartes arrondies, boutons en pilule.

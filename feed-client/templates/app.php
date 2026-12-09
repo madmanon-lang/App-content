@@ -98,6 +98,10 @@ $tabs = $boot['state']['space']['tabs'];
   <button class="close" id="close" type="button" aria-label="Fermer">×</button>
   <div class="sheet" id="sheet"></div>
 </dialog>
+<dialog id="vbox" class="vbox" aria-label="Vidéo">
+  <button class="close" id="vboxClose" type="button" aria-label="Fermer la vidéo">×</button>
+  <div class="vbox-in" id="vboxIn"></div>
+</dialog>
 <dialog id="impDlg" aria-labelledby="impTitle">
   <button class="close" id="impClose" type="button" aria-label="Fermer">×</button>
   <div class="imp" id="imp"></div>
