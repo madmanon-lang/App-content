@@ -6,6 +6,8 @@
  */
 defined( 'ABSPATH' ) || exit;
 $tabs = $boot['state']['space']['tabs'];
+// L'onglet Stories reste caché au client tant qu'aucune story n'a été ajoutée.
+$has_story = in_array( 'story', wp_list_pluck( $boot['state']['tiles'], 'kind' ), true );
 ?>
 <script type="application/json" id="fc-boot"><?php echo wp_json_encode( $boot, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ); ?></script>
 <div id="fc-app" class="fc-app<?php echo $fullscreen ? ' full' : ''; ?>"><template shadowrootmode="open"><style><?php echo $css; // phpcs:ignore WordPress.Security.EscapeOutput -- feuille de style de l'extension ?></style>
@@ -24,7 +26,7 @@ $tabs = $boot['state']['space']['tabs'];
 
 <nav class="views" aria-label="Rubriques"><div class="views-in" id="vtabs" role="tablist">
 <?php foreach ( $tabs as $t ) : ?>
-  <button class="vtab" type="button" role="tab" id="tab-<?php echo esc_attr( $t ); ?>" data-v="<?php echo esc_attr( $t ); ?>" aria-controls="v-<?php echo esc_attr( $t ); ?>" aria-selected="false"><?php echo esc_html( $boot['tabsDef'][ $t ] ); ?><span class="b" hidden></span></button>
+  <button class="vtab" type="button" role="tab"<?php echo ( 'stories' === $t && ! $has_story && empty( $boot['user']['manage'] ) ) ? ' hidden' : ''; ?> id="tab-<?php echo esc_attr( $t ); ?>" data-v="<?php echo esc_attr( $t ); ?>" aria-controls="v-<?php echo esc_attr( $t ); ?>" aria-selected="false"><?php echo esc_html( $boot['tabsDef'][ $t ] ); ?><span class="b" hidden></span></button>
 <?php endforeach; ?>
 </div></nav>
 
@@ -44,7 +46,7 @@ $tabs = $boot['state']['space']['tabs'];
       <div class="calnav"><button class="sq" id="calPrev" type="button" aria-label="Mois précédent">‹</button><h2 class="h" id="calTitle"></h2><button class="sq" id="calNext" type="button" aria-label="Mois suivant">›</button></div></div>
     <div class="tools"><button class="btn ghost sm" id="calToday" type="button">Ce mois-ci</button><button class="btn sm mgr" id="calAdd" type="button" hidden>Ajouter un post</button></div>
   </div>
-  <div class="legend"><span class="k-todo">À valider</span><span class="k-ok">Validé</span><span class="k-fix">À modifier</span><span><i></i><b class="clabel" style="font-weight:inherit"></b></span></div>
+  <div class="legend"><span class="k-todo">À valider</span><span class="k-ok">Validé</span><span class="k-fix">À modifier</span><span><i></i><b class="clabel" style="font-weight:inherit"></b></span><?php if ( in_array( 'stories', $tabs, true ) ) : ?><span class="k-story">Story</span><?php endif; ?></div>
   <div class="cal" id="cal"></div>
   <ul class="agenda" id="agenda"></ul>
   <p class="calsum" id="calSum"></p>
@@ -84,6 +86,21 @@ $tabs = $boot['state']['space']['tabs'];
   <section class="todo-panel" id="todoPanel" aria-labelledby="todoTitle"><h3 id="todoTitle">À valider <span class="n" id="todoCount">0</span></h3><ul class="todo-list" id="todoList"></ul></section>
   <div class="legend"><span><i></i><b class="clabel" style="font-weight:inherit"></b></span><span>▶ Reel</span><span class="k-todo">À valider</span><span class="k-ok">Validé</span><span class="k-fix">À modifier</span><span>Plus récent en haut à gauche</span></div>
   <div class="grid" id="grid"></div>
+</div></section>
+<?php endif; ?>
+
+<?php if ( in_array( 'stories', $tabs, true ) ) : ?>
+<section class="view" id="v-stories" role="tabpanel" aria-labelledby="tab-stories" hidden><div class="narrow">
+  <div class="head">
+    <div><p class="eyebrow">vos stories Instagram</p><h2 class="h">Stories <em>à valider</em></h2></div>
+    <ul class="counts" id="scounts"></ul>
+  </div>
+  <nav class="months" id="smonths" aria-label="Choisir un mois"></nav>
+  <div class="ownerbar" id="sownerbar" hidden>
+    <div class="tools"><button class="btn" id="storyAdd" type="button">Ajouter une story</button></div>
+  </div>
+  <p class="hint" id="shint"></p>
+  <div class="sgrid" id="sgrid"></div>
 </div></section>
 <?php endif; ?>
 

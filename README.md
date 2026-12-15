@@ -6,18 +6,28 @@ Extension WordPress qui ajoute à ton site un espace client clair et épuré : f
 
 | Type d'espace | Onglets |
 |---|---|
-| **Maison d'édition** | Feed à valider, Calendrier |
-| **Client local** | Questionnaire, Stratégie, Calendrier, Feed à valider, Statistiques |
+| **Maison d'édition** | Feed à valider, Stories, Calendrier |
+| **Client local** | Questionnaire, Stratégie, Calendrier, Feed à valider, Stories, Statistiques |
 
-Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages de son espace.
+Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages de son espace. L'onglet Stories reste caché au client tant que tu n'as pas ajouté de story dans son espace.
 
 ### Les onglets
 
-- **Feed à valider** : la grille de l'artefact, façon profil Instagram, avec un mois par onglet et la liste « À valider ». Dans la fiche d'un post, le client voit le contenu lui-même : l'image, le carrousel à faire défiler ou la vidéo à lire, sans passer par Drive. Il valide en un clic, ou demande une modification et l'explique dans un commentaire. Toi et le client pouvez commenter chaque post, chaque commentaire est signé (voir plus bas). « Enregistrer » publie le commentaire et ferme la fiche. « Publication suivante à valider → » enchaîne les validations.
-- **Calendrier** : les posts prévus, mois par mois, avec leur statut (à valider, validé, à modifier). Ajouter un post sur un jour (bouton +) et glisser un post sur un autre jour pour changer sa date, c’est réservé à ton compte. Le feed suit : le post se range à sa nouvelle place dans la grille, et change de mois si besoin. Pour l’emmener dans un autre mois, garde-le une seconde sur ‹ ou › pendant que tu le glisses. Sur téléphone, le calendrier devient une liste.
+- **Feed à valider** : la grille de l'artefact, façon profil Instagram, avec un mois par onglet et la liste « À valider ». Dans la fiche d'un post, le client voit le contenu lui-même : l'image, le carrousel à faire défiler ou la vidéo à lire, sans passer par Drive. Il valide en un clic, ou demande une modification et l'explique dans un commentaire. Toi et le client pouvez commenter chaque post, chaque commentaire est signé (voir plus bas). « Enregistrer » publie le commentaire et ferme la fiche. « Publication suivante à valider → » enchaîne les validations. La liste « À valider » contient aussi les stories en attente, marquées d'une étiquette « Story ».
+- **Stories** : les stories du mois, une carte verticale (9:16) par séquence. Le client la regarde en entier comme sur Instagram, puis la valide d'un coup ou demande des modifications (voir « Les stories » plus bas).
+- **Calendrier** : les posts prévus, mois par mois, avec leur statut (à valider, validé, à modifier). Ajouter un post sur un jour (bouton +) et glisser un post sur un autre jour pour changer sa date, c’est réservé à ton compte. Le feed suit : le post se range à sa nouvelle place dans la grille, et change de mois si besoin. Pour l’emmener dans un autre mois, garde-le une seconde sur ‹ ou › pendant que tu le glisses. Les stories y figurent aussi, avec une étiquette « Story » et une miniature ronde. Sur téléphone, le calendrier devient une liste.
 - **Questionnaire de démarrage** : le client répond à son rythme, ses réponses s'enregistrent toutes seules. Il clique ensuite sur « Envoyer le questionnaire ». Tu vois ses réponses dans son espace, même avant l'envoi. Les questions se modifient dans **Espace client → Réglages**.
 - **Stratégie** : tu déposes un PDF, le client le lit dans la page ou le télécharge. Les versions précédentes restent accessibles.
 - **Statistiques** : tu saisis les chiffres du mois. Le client voit les chiffres clés, leur évolution par rapport au mois précédent, une courbe par indicateur et ton commentaire du mois.
+
+### Nouveautés de la version 2.4 : les stories
+
+- **Un onglet Stories** : une carte verticale par séquence (les écrans d'une journée), rangée par mois, avec son statut.
+- **Le client regarde la story comme sur Instagram** : barres de progression en haut, une image reste 5 secondes et une vidéo défile jusqu'à sa fin. Il touche à droite pour avancer, à gauche pour revenir, et garde le doigt appuyé pour mettre en pause.
+- **Il valide la séquence d'un coup** : à la fin, « ✓ Valider la story » ou « ✎ Demander des modifications », qui l'amène directement au commentaire.
+- **Les stories sont dans « À valider »**, à côté des posts, avec une étiquette « Story ». Elles apparaissent aussi dans le calendrier, et l'e-mail récapitulatif les signale comme telles (« 2 validés (dont 1 story) »).
+- **Import Excel** : écris « Story » dans la colonne Format, la ligne devient une story.
+- À la mise à jour, l'onglet Stories s'ajoute aussi aux espaces dont tu avais choisi les onglets à la main. Le client ne le voit qu'à partir de ta première story.
 
 ### Nouveautés de la version 2.3
 
@@ -60,6 +70,17 @@ Chaque post contient ses vrais visuels : une image, un carrousel de plusieurs im
 - Un post contient au plus 20 visuels, comme un carrousel Instagram.
 - Si l'option « Glisser-déposer » est cochée dans les réglages d'un espace, le client peut lui aussi ajouter, remplacer, retirer ou réordonner des visuels. S'il retire ou remplace un visuel que tu as déposé, le post le perd, mais le fichier reste dans **Médias** : tu peux le récupérer.
 
+### Les stories
+
+Une story, c'est la séquence d'une journée : tous ses écrans (images ou vidéos), dans l'ordre. Le client la valide en une fois.
+
+- **Créer** : onglet Stories, **Ajouter une story**. Elle se crée au premier jour libre du mois affiché ; change la date et le titre dans sa fiche. Tu peux aussi les importer depuis Excel (« Story » dans la colonne Format).
+- **Ajouter les écrans** : glisse les fichiers sur la carte de la story, ou ouvre sa fiche et clique sur **+**. Comme pour un carrousel, tu peux changer l'ordre, remplacer ou retirer un écran. Une séquence compte au plus 30 écrans.
+- **Ce que voit le client** : en touchant une carte, la story se lance en plein écran, au format 9:16, avec une barre par écran. Une image reste 5 secondes, une vidéo défile jusqu'à sa fin (avec un bouton pour le son). Il touche à droite pour avancer, à gauche pour revenir, et garde le doigt appuyé (ou appuie sur Espace) pour mettre en pause. Sur ordinateur, les flèches du clavier marchent aussi.
+- **Valider** : à la fin de la séquence, le client choisit « ✓ Valider la story » ou « ✎ Demander des modifications ». Le second coche « Modifications » et place le curseur dans le commentaire. La fiche de la story reste derrière le lecteur : validation, commentaires et « Story suivante à valider → », comme pour un post.
+- **Où les retrouver** : l'onglet Stories, la liste « À valider » du feed (étiquette « Story »), le calendrier (miniature ronde, étiquette « Story »), et l'e-mail récapitulatif.
+- Les stories n'entrent pas dans la grille du feed. « Supprimer un mois » dans le feed n'efface que les posts : les stories du mois restent.
+
 ### Les commentaires
 
 - Chaque post a sa discussion. Le client écrit ce qu'il veut changer ou pose une question, tu réponds au même endroit.
@@ -73,7 +94,7 @@ Chaque post contient ses vrais visuels : une image, un carrousel de plusieurs im
 ### Importer les posts depuis Excel
 
 1. Télécharge le modèle avec le lien **Télécharger le modèle**, dans l'onglet Feed. Le fichier [`feed-client/assets/modele-import-posts.xlsx`](feed-client/assets/modele-import-posts.xlsx) est aussi dans le dépôt.
-2. Remplis une ligne par post. Seules la **date** et le **titre** sont obligatoires. Les colonnes **Format** (Carrousel, Reel ou Post simple), **Lien (Drive)** et **Géré par le client** (oui/non) sont facultatives.
+2. Remplis une ligne par post. Seules la **date** et le **titre** sont obligatoires. Les colonnes **Format** (Carrousel, Reel, Post simple ou Story), **Lien (Drive)** et **Géré par le client** (oui/non) sont facultatives. Une ligne « Story » devient une story, rangée dans l'onglet Stories.
 3. Dans l'onglet Feed, clique sur **Importer un Excel**. Un aperçu affiche les posts trouvés, puis tu confirmes l'import.
 
 Ton propre fichier fonctionne aussi. L'outil reconnaît les colonnes « Date », « Titre », « Sujet », « Post », « Format », « Type », « Lien », « Drive »… même si les en-têtes ne sont pas sur la première ligne. Les dates peuvent être de vraies dates Excel, ou du texte comme `12/01/2027` ou `15 janvier`. Les fichiers CSV exportés d'Excel (séparés par des points-virgules) fonctionnent aussi.
@@ -97,13 +118,14 @@ Plus tard, ces chiffres pourront être remplis automatiquement depuis Metricool.
 
 - Un seul e-mail récapitulatif par passage du client, envoyé 5 minutes après sa dernière action, et jamais plus de 30 minutes après la première. Il ne contient pas un e-mail par clic.
 - Il contient les posts validés, les modifications demandées, les commentaires du client, les visuels déposés et le questionnaire envoyé, avec un bouton vers l'espace du client. Un commentaire supprimé avant l'envoi n'y apparaît pas.
+- Les stories y sont marquées d'une étiquette « Story », et l'objet les compte à part : « Camille : 2 validés (dont 1 story), 1 à modifier ».
 - L'adresse de réception et l'activation se règlent dans **Espace client → Réglages**. Tes propres actions ne déclenchent pas d'e-mail.
 - Les e-mails partent via WordPress. Si tu ne les reçois pas ou s'ils arrivent dans les spams, installe une extension SMTP, par exemple « WP Mail SMTP », reliée à ton adresse e-mail OVH.
 - L'envoi passe par les tâches planifiées de WordPress, qui tournent quand quelqu'un visite le site. Tant que le client est sur son espace, c'est automatique. Si les tâches planifiées sont désactivées sur l'hébergement, l'e-mail part à la visite suivante.
 
 ### Pourquoi c'est rapide
 
-- La page « Espace client » s'affiche en plein écran, sans le thème ni les scripts des autres extensions. Elle pèse environ 11 Ko compressée, plus le script (32 Ko compressé, gardé en cache par le navigateur) et les visuels.
+- La page « Espace client » s'affiche en plein écran, sans le thème ni les scripts des autres extensions. Elle pèse environ 12 Ko compressée, plus le script (38 Ko compressé, gardé en cache par le navigateur) et les visuels.
 - Toutes les données de l'espace sont incluses dans la page : rien à attendre au premier affichage. Chaque onglet n'est dessiné qu'au moment où on l'ouvre.
 - Les images sont réduites dans le navigateur avant l'envoi (1440 px). La grille utilise des miniatures de 640 px qui ne se chargent qu'au défilement.
 - Dans un carrousel, les images se chargent au fur et à mesure qu'on le fait défiler. Une vidéo ne se télécharge qu'à l'ouverture de sa fenêtre de lecture, et le téléchargement s'arrête quand on la ferme : la fiche reste légère.
@@ -126,8 +148,8 @@ Plus tard, ces chiffres pourront être remplis automatiquement depuis Metricool.
 |---|---|---|
 | Valider, commenter, remplir le questionnaire | ✓ | ✓ |
 | Supprimer un commentaire | ✓ (tous) | ✓ (les siens) |
-| Ajouter, remplacer, retirer ou réordonner les visuels d'un post, réordonner les posts | ✓ | ✓ si l'option est cochée |
-| Ajouter, supprimer ou dater un post, importer un Excel, supprimer un mois | ✓ | — |
+| Ajouter, remplacer, retirer ou réordonner les visuels d'un post ou les écrans d'une story, réordonner les posts | ✓ | ✓ si l'option est cochée |
+| Ajouter, supprimer ou dater un post ou une story, importer un Excel, supprimer un mois | ✓ | — |
 | Déposer la stratégie, saisir les statistiques | ✓ | — |
 | Voir l'espace d'un autre client | ✓ (menu en haut de l'espace) | — |
 | Accès à l'administration WordPress | ✓ | — (renvoyé vers son espace) |

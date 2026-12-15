@@ -91,12 +91,17 @@ class FC_Notify {
 			$ok    = array_filter( $reviews, function ( $e ) { return ! empty( $e['validated'] ); } );
 			$fix   = array_filter( $reviews, function ( $e ) { return empty( $e['validated'] ) && ! empty( $e['changes'] ); } );
 
+			// « dont 1 story » : les stories sont signalées comme telles, dans l'objet comme dans le message.
+			$dont  = function ( $list ) {
+				$n = count( array_filter( $list, function ( $e ) { return 'story' === ( $e['kind'] ?? '' ); } ) );
+				return $n ? ' (dont ' . $n . ' stor' . ( $n > 1 ? 'ies' : 'y' ) . ')' : '';
+			};
 			$parts = array();
 			if ( $ok ) {
-				$parts[] = count( $ok ) . ' validé' . ( count( $ok ) > 1 ? 's' : '' );
+				$parts[] = count( $ok ) . ' validé' . ( count( $ok ) > 1 ? 's' : '' ) . $dont( $ok );
 			}
 			if ( $fix ) {
-				$parts[] = count( $fix ) . ' à modifier';
+				$parts[] = count( $fix ) . ' à modifier' . $dont( $fix );
 			}
 			if ( $comments ) {
 				$parts[] = count( $comments ) . ' commentaire' . ( count( $comments ) > 1 ? 's' : '' );
@@ -156,7 +161,8 @@ class FC_Notify {
 			$d   = ! empty( $e['date'] ) ? self::day( $e['date'] ) : '';
 			$txt = (string) ( $e['remark'] ?? '' );
 			$txt = mb_strlen( $txt ) > 300 ? rtrim( mb_substr( $txt, 0, 300 ) ) . '…' : $txt;
-			$li .= '<li style="padding:9px 0;border-top:1px solid #ebe8e0"><strong>' . esc_html( $e['subject'] ?? '' ) . '</strong>'
+			$tag = 'story' === ( $e['kind'] ?? '' ) ? '<span style="display:inline-block;font:10px/1 Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.06em;background:#141414;color:#F5F3EC;border-radius:999px;padding:4px 8px;margin-right:7px;vertical-align:1px">Story</span>' : '';
+			$li .= '<li style="padding:9px 0;border-top:1px solid #ebe8e0">' . $tag . '<strong>' . esc_html( $e['subject'] ?? '' ) . '</strong>'
 				. ( $d ? ' <span style="color:#5E5B54">· ' . esc_html( $d ) . '</span>' : '' )
 				. ( '' !== $txt ? '<br><em style="white-space:pre-line">« ' . esc_html( $txt ) . ' »</em>' : '' ) . '</li>';
 		}

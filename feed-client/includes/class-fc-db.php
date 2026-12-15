@@ -18,6 +18,7 @@ class FC_DB {
 		'strategie'     => 'Stratégie',
 		'calendrier'    => 'Calendrier',
 		'feed'          => 'Feed à valider',
+		'stories'       => 'Stories',
 		'stats'         => 'Statistiques',
 	);
 
@@ -25,11 +26,11 @@ class FC_DB {
 	const TYPES = array(
 		'edition' => array(
 			'label' => "Maison d'édition",
-			'tabs'  => array( 'feed', 'calendrier' ),
+			'tabs'  => array( 'feed', 'stories', 'calendrier' ),
 		),
 		'local'   => array(
 			'label' => 'Client local',
-			'tabs'  => array( 'questionnaire', 'strategie', 'calendrier', 'feed', 'stats' ),
+			'tabs'  => array( 'questionnaire', 'strategie', 'calendrier', 'feed', 'stories', 'stats' ),
 		),
 	);
 
@@ -133,7 +134,25 @@ class FC_DB {
 			self::migrate_comments();
 			self::make_files_private();
 		}
+		if ( $before && $before < 5 ) {
+			self::add_stories_tab();
+		}
 		update_option( 'fc_db_version', FC_DB_VERSION, false );
+	}
+
+	/**
+	 * Version 5 : l'onglet Stories s'ajoute aux espaces dont les onglets ont été choisis à la main (juste après le feed).
+	 * Le client ne le voit qu'à partir de la première story ajoutée.
+	 */
+	private static function add_stories_tab() {
+		foreach ( self::feeds() as $f ) {
+			$s = json_decode( (string) $f->settings, true );
+			if ( ! is_array( $s ) || ! is_array( $s['tabs'] ?? null ) || ! $s['tabs'] || in_array( 'stories', $s['tabs'], true ) || ! in_array( 'feed', $s['tabs'], true ) ) {
+				continue;
+			}
+			array_splice( $s['tabs'], array_search( 'feed', $s['tabs'], true ) + 1, 0, array( 'stories' ) );
+			self::update_feed( (int) $f->id, array( 'settings' => $s ) );
+		}
 	}
 
 	/** Version 4 : les fichiers des espaces clients sortent de l'API publique des médias. */
@@ -636,7 +655,9 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 			'media_name' => $first ? $first->name : null,
 		);
 		$fmt = $tile->fmt;
-		if ( count( $slides ) > 1 && ( ! $fmt || 'single' === $fmt ) ) {
+		if ( 'story' === $tile->kind ) {
+			$fields['fmt'] = null; // une story n'a pas de format de post : ses écrans forment une séquence.
+		} elseif ( count( $slides ) > 1 && ( ! $fmt || 'single' === $fmt ) ) {
 			$fields['fmt'] = 'carousel';
 		} elseif ( 1 === count( $slides ) && ! $fmt && 'video' === $first->type ) {
 			$fields['fmt'] = 'reel';
@@ -725,7 +746,7 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 			'pos'     => (float) $row->pos,
 			'date'    => (string) $row->pdate,
 			'subject' => (string) $row->subject,
-			'kind'    => 'client' === $row->kind ? 'client' : 'feed',
+			'kind'    => in_array( $row->kind, array( 'client', 'story' ), true ) ? (string) $row->kind : 'feed',
 			'format'  => $row->fmt ? (string) $row->fmt : null,
 			'folder'  => $row->folder ? (string) $row->folder : null,
 			'media'   => $list ? $list[0] : null, // couverture : le premier visuel

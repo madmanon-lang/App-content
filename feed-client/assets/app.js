@@ -1,4 +1,4 @@
-/* Espace client M.AD : onglets questionnaire, stratégie, calendrier, feed à valider et statistiques,
+/* Espace client M.AD : onglets questionnaire, stratégie, calendrier, feed à valider, stories et statistiques,
    branchés sur l'API WordPress de l'extension. Seul l'onglet affiché est dessiné. */
 (() => {
 "use strict";
@@ -63,16 +63,24 @@ const MKEY="fc-month-"+ID;
 let month=store.get(MKEY)||thisMonth;
 const clientLabel=()=>settings.clientLabel||"Géré côté client";
 const monthOf=t=>String(t.date||"").slice(0,7);
-const feed=()=>[...tiles].sort((a,b)=>monthOf(b).localeCompare(monthOf(a))||a.pos-b.pos);
+// Une story (kind "story") est la séquence d'écrans d'une journée : elle a son onglet et n'entre pas dans la grille du feed.
+const storiesOn=TABS.includes("stories");
+const isStory=t=>t.kind==="story";
+const posts=()=>tiles.filter(t=>!isStory(t));
+const stories=()=>storiesOn?tiles.filter(isStory).sort((a,b)=>String(a.date).localeCompare(String(b.date))||a.pos-b.pos||Number(a.id)-Number(b.id)):[];
+const feed=()=>posts().sort((a,b)=>monthOf(b).localeCompare(monthOf(a))||a.pos-b.pos);
 const inMonth=m=>feed().filter(t=>monthOf(t)===m);
 function months(){
-  const set=new Set([...(settings.months||[]),...tiles.map(monthOf).filter(Boolean)]);
+  const set=new Set([...(settings.months||[]),...posts().map(monthOf).filter(Boolean)]);
   return [...set].sort();
 }
 const slidesOf=t=>t.slides||(t.media?[t.media]:[]);
-function formatOf(t){if(t.format)return t.format;const sl=slidesOf(t);if(sl.length>1)return"carousel";if(sl[0]&&sl[0].type==="video")return"reel";return null;}
+function formatOf(t){if(isStory(t))return null;if(t.format)return t.format;const sl=slidesOf(t);if(sl.length>1)return"carousel";if(sl[0]&&sl[0].type==="video")return"reel";return null;}
 function stateOf(t){if(t.kind==="client")return null;const r=reviews[t.id]||{};if(r.validated)return"ok";if(r.changes)return"fix";return fullUrl(t.media)?"todo":null;}
-const todoList=()=>tiles.filter(t=>stateOf(t)==="todo").sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+const todoList=()=>posts().filter(t=>stateOf(t)==="todo").sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+const storyTodo=()=>stories().filter(t=>stateOf(t)==="todo");
+// Le panneau « À valider » réunit les posts et les stories (marquées « Story »), par date.
+const todoAll=()=>[...todoList(),...storyTodo()].sort((a,b)=>String(a.date).localeCompare(String(b.date))||(isStory(a)-isStory(b)));
 // Commentaires : une discussion par post. L'agence et le client y écrivent, chacun signé de son nom.
 const ME_ROLE=canManage?"agency":"client", AGENCY=BOOT.agency||"Agence";
 const commentsOf=id=>Array.isArray(comments[id])?comments[id]:[];
@@ -160,10 +168,12 @@ function renderTop(){
   const fs=$("feedSel"); if(fs)fs.onchange=()=>{location.href=fs.value+location.hash;};
   if(canManage&&S.space)$("heroSide").innerHTML=`<span class="pill">${esc((BOOT.types||{})[S.space.type]||"")}</span>`;
 }
-const VIEWS={feed:()=>renderFeed(),calendrier:()=>renderCal(),questionnaire:()=>renderQuiz(),strategie:f=>renderStrat(f),stats:()=>renderStats()};
+const VIEWS={feed:()=>renderFeed(),stories:()=>renderStories(),calendrier:()=>renderCal(),questionnaire:()=>renderQuiz(),strategie:f=>renderStrat(f),stats:()=>renderStats()};
 let current=null;
+// L'onglet Stories reste caché au client tant qu'aucune story n'a été ajoutée.
+const tabOn=t=>{if(!TABS.includes(t))return false;const b=$("tab-"+t);return !(b&&b.hidden);};
 function show(v,push){
-  if(!TABS.includes(v))v=TABS[0];
+  if(!tabOn(v))v=TABS.find(tabOn)||TABS[0];
   current=v;
   TABS.forEach(t=>{const s=$("v-"+t),b=$("tab-"+t);if(s)s.hidden=t!==v;if(b){b.setAttribute("aria-selected",String(t===v));b.tabIndex=t===v?0:-1;}});
   $("timeline").classList.toggle("on",v==="feed");
@@ -181,22 +191,26 @@ function rerender(fromRefresh){
 }
 function badges(){
   const set=(t,txt,dot,title)=>{const b=root.querySelector("#tab-"+t+" .b");if(!b)return;b.hidden=!txt&&!dot;b.textContent=dot?"":txt;b.classList.toggle("dot",!!dot);if(title)b.title=title;else b.removeAttribute("title");};
-  const n=todoList().length;
-  set("feed",n?String(n):"",false,n?n+" à valider":"");
+  const n=todoAll().length, ns=storyTodo().length;
+  set("feed",n?String(n):"",false,n?n+" à valider"+(ns?" dont "+ns+" stor"+(ns>1?"ies":"y"):""):"");
   set("questionnaire","",!canManage&&quiz&&quiz.status!=="submitted","À remplir");
+  const sn=storyTodo().length;
+  set("stories",sn?String(sn):"",false,sn?sn+" à valider":"");
+  const sb=$("tab-stories");
+  if(sb){const off=!canManage&&!stories().length;if(sb.hidden!==off){sb.hidden=off;if(off&&current==="stories")show(TABS.find(tabOn));}}
 }
 $$(".vtab").forEach(b=>{
   b.addEventListener("click",()=>show(b.dataset.v,true));
   b.addEventListener("keydown",e=>{
     if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;
-    const i=TABS.indexOf(b.dataset.v), n=TABS[(i+(e.key==="ArrowRight"?1:-1)+TABS.length)%TABS.length];
+    const vis=TABS.filter(tabOn), i=vis.indexOf(b.dataset.v), n=vis[(i+(e.key==="ArrowRight"?1:-1)+vis.length)%vis.length];
     show(n,true); $("tab-"+n).focus();
   });
 });
-window.addEventListener("popstate",()=>{const h=location.hash.slice(1);if(TABS.includes(h)&&h!==current)show(h);});
+window.addEventListener("popstate",()=>{const h=location.hash.slice(1);if(tabOn(h)&&h!==current)show(h);});
 function initialTab(){
   const h=location.hash.slice(1);
-  if(TABS.includes(h))return h;
+  if(tabOn(h))return h;
   if(!canManage&&TABS.includes("questionnaire")&&quiz&&quiz.status!=="submitted")return"questionnaire";
   if(TABS.includes("feed"))return"feed";
   return TABS[0];
@@ -210,7 +224,7 @@ function renderMonths(){
     +(canManage?'<button class="mtab add" id="addmonth" type="button">+ Ajouter un mois</button>':"");
   el.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{month=b.dataset.m;store.set(MKEY,month);renderMonths();jumpTo(month);});
   $("timeline").innerHTML=[...ms].reverse().map(m=>{
-    const todo=tiles.filter(t=>monthOf(t)===m&&stateOf(t)==="todo").length;
+    const todo=posts().filter(t=>monthOf(t)===m&&stateOf(t)==="todo").length;
     return `<button class="tl-item" type="button" data-m="${m}" aria-current="${m===spyMonth}"><span>${esc(monthName(m))}${todo?`<small>${todo} à valider</small>`:""}</span><span class="dot"></span>${todo?'<span class="td" aria-hidden="true"></span>':""}</button>`;
   }).join("");
   $("timeline").querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{month=b.dataset.m;store.set(MKEY,month);spyMonth=month;markTimeline();jumpTo(month);});
@@ -256,17 +270,22 @@ function imgTag(m,i,cls){
   return `<img alt="" src="${esc(m.thumb||m.full)}"${srcset} loading="${i<9?"eager":"lazy"}" decoding="async">`;
 }
 function renderTodo(){
-  const list=todoList();
+  const list=todoAll();
   $("todoCount").textContent=list.length;
-  $("todoList").innerHTML=list.length?list.map(t=>`<li><button class="todo-item" type="button" data-id="${t.id}"><img alt="" src="${esc(thumbUrl(t.media))}" loading="lazy" decoding="async"><span class="tx"><b>${esc(t.subject)}</b><span>${esc(longLabel(t.date))}${FMT[formatOf(t)]?" · "+FMT[formatOf(t)]:""}</span></span></button></li>`).join("")
+  $("todoList").innerHTML=list.length?list.map(t=>{
+    const sto=isStory(t), n=slidesOf(t).length;
+    const sub=sto?n+" écran"+(n>1?"s":""):FMT[formatOf(t)]||"";
+    return `<li><button class="todo-item${sto?" story":""}" type="button" data-id="${t.id}"><img alt="" src="${esc(thumbUrl(t.media))}" loading="lazy" decoding="async"><span class="tx">${sto?'<span class="ttag">Story</span>':""}<b>${esc(t.subject)}</b><span>${esc(longLabel(t.date))}${sub?" · "+sub:""}</span></span></button></li>`;
+  }).join("")
     :'<li class="todo-empty">Rien à valider pour l\'instant.</li>';
-  $("todoList").querySelectorAll(".todo-item").forEach(b=>b.onclick=()=>openSheet(b.dataset.id));
+  $("todoList").querySelectorAll(".todo-item").forEach(b=>b.onclick=()=>{const t=tiles.find(x=>x.id===b.dataset.id);if(t&&isStory(t))openStoryCard(t.id);else openSheet(b.dataset.id);});
 }
 function counts(){
-  const n=s=>tiles.filter(t=>stateOf(t)===s).length;
+  const all=[...posts(),...stories()], n=s=>all.filter(t=>stateOf(t)===s).length;
   $("counts").innerHTML=`<li><b>${n("todo")}</b><span>à valider</span></li><li><b>${n("fix")}</b><span>à modifier</span></li><li><b>${n("ok")}</b><span>validés</span></li>`;
 }
 function linkInfo(t){
+  if(isStory(t))return{label:"Ouvrir le dossier",lab:"Dossier de la story",ph:"Colle le lien du dossier Drive",small:SVG.folder,big:SVG.folderBig};
   const f=formatOf(t);
   if(f==="carousel")return{label:"Voir le carrousel",lab:"Lien du carrousel",ph:"Colle le lien du carrousel (dossier Drive)",small:`<span class="linkchip">${GLYPH.carousel}</span>`,big:`<span class="linkchip big">${GLYPH.carousel}</span>`};
   if(f==="reel")return{label:"Voir la vidéo",lab:"Lien de la vidéo",ph:"Colle le lien de la vidéo",small:`<span class="linkchip">${GLYPH.reel}</span>`,big:`<span class="linkchip big">${GLYPH.reel}</span>`};
@@ -369,6 +388,17 @@ async function addPost(iso,btn){
   }
 }
 
+async function addStory(iso,btn){
+  if(btn)btn.disabled=true;
+  const res=await write(()=>api("feeds/"+ID+"/tiles",{body:{pos:0,date:iso,subject:"Nouvelle story",kind:"story"}}));
+  if(btn)btn.disabled=false;
+  if(res&&res.tile){
+    smonth=monthOf(res.tile); store.set(SMKEY,smonth);
+    putTile(res.tile); rerender(); openSheet(res.tile.id);
+    const s=$("fsubj"); if(s){s.focus();s.select();}
+  }
+}
+
 /* ---------- visuels ---------- */
 function canvasJpeg(src,w,h,maxW){
   const s=Math.min(1,maxW/w), c=document.createElement("canvas");
@@ -465,9 +495,9 @@ function addFiles(id,files,opt={}){
       rerender();
     }
     if(ok){
-      const t=tiles.find(x=>x.id===id), n=t?slidesOf(t).length:0;
-      let msg=opt.replace?"Visuel remplacé.":ok===1?(vids?(warn?"Vidéo envoyée.":"Vidéo ajoutée : elle se lit directement dans le post."):"Image ajoutée."):ok+" visuels ajoutés.";
-      if(!opt.replace&&n>1)msg+=" Ce post est un carrousel de "+n+" visuels.";
+      const t=tiles.find(x=>x.id===id), n=t?slidesOf(t).length:0, st=!!t&&isStory(t);
+      let msg=opt.replace?(st?"Écran remplacé.":"Visuel remplacé."):ok===1?(vids?(warn?"Vidéo envoyée.":"Vidéo ajoutée : elle se lit directement dans "+(st?"la story.":"le post.")):"Image ajoutée."):ok+(st?" écrans ajoutés.":" visuels ajoutés.");
+      if(!opt.replace&&n>1)msg+=st?" Cette story compte "+n+" écrans.":" Ce post est un carrousel de "+n+" visuels.";
       setStatus(warn?msg+" "+warn:msg,!!warn);
     }
   };
@@ -493,30 +523,35 @@ $("picker").addEventListener("change",e=>{const fs=[...e.target.files];e.target.
 let vIdx=0, rmAsk=null, viewerGo=null;
 const viewerKey=t=>{const sl=slidesOf(t);if(sl.length)return t.id+"|"+sl.map(x=>x.id+":"+x.full).join(",");const u=upsOf(t.id).find(x=>x.preview);return t.id+"|"+(u?u.preview:"vide")+"|"+t.kind+"|"+t.subject;};
 function viewerHtml(t){
-  const sl=slidesOf(t), n=sl.length, key=esc(viewerKey(t));
+  const sl=slidesOf(t), n=sl.length, key=esc(viewerKey(t)), st=isStory(t);
   if(!n){
     const u=upsOf(t.id).find(x=>x.preview);
-    const inner=u?`<img alt="" src="${esc(u.preview)}">`:t.kind==="client"?`<div class="ph"><span class="kicker">${esc(clientLabel())}</span><span class="subj">${esc(t.subject)}</span></div>`:`<div class="ph"><span class="subj">${esc(t.subject)}</span><span>Pas encore de visuel</span></div>`;
-    return `<div class="preview ${!u&&t.kind==="client"?"client":""}" id="viewer" data-key="${key}">${inner}</div>`;
+    const inner=u?`<img alt="" src="${esc(u.preview)}">`:st?`<div class="ph"><span class="subj">${esc(t.subject)}</span><span>Pas encore d'écran</span></div>`:t.kind==="client"?`<div class="ph"><span class="kicker">${esc(clientLabel())}</span><span class="subj">${esc(t.subject)}</span></div>`:`<div class="ph"><span class="subj">${esc(t.subject)}</span><span>Pas encore de visuel</span></div>`;
+    return `<div class="preview ${!u&&t.kind==="client"?"client":""}${st?" story":""}" id="viewer" data-key="${key}">${inner}</div>`;
   }
-  const r0=sl[0].w&&sl[0].h?sl[0].w/sl[0].h:.75, r=Math.min(1.91,Math.max(.5625,r0));
-  const label=n>1?"Carrousel de "+n+" visuels":sl[0].type==="video"?"Vidéo":"Visuel";
-  return `<div class="viewer${n>1?" multi":""}" id="viewer" data-key="${key}" tabindex="0" role="region" aria-roledescription="carrousel" aria-label="${label}" style="--vr:${r.toFixed(4)}">
+  const r0=sl[0].w&&sl[0].h?sl[0].w/sl[0].h:.75, r=st?.5625:Math.min(1.91,Math.max(.5625,r0));
+  const label=st?"Story de "+n+" écran"+(n>1?"s":""):n>1?"Carrousel de "+n+" visuels":sl[0].type==="video"?"Vidéo":"Visuel";
+  return `<div class="viewer${n>1?" multi":""}${st?" story":""}" id="viewer" data-key="${key}" tabindex="0" role="region" aria-roledescription="carrousel" aria-label="${label}" style="--vr:${r.toFixed(4)}">
     <div class="track" id="track">${sl.map((x,i)=>`<div class="slide" role="group" aria-label="${i+1} sur ${n}">${x.type==="video"?`<button class="vplay" type="button" data-i="${i}" aria-label="Lire la vidéo${x.name?" "+esc(x.name):""}"><img alt="" decoding="async" ${i<2?"src":"data-src"}="${esc(x.full)}"><span class="pl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg></span><span class="vlab">Vidéo</span></button>`:`<img alt="" decoding="async" ${i<2?"src":"data-src"}="${esc(x.full)}">`}</div>`).join("")}</div>
-    ${n>1?`<button class="vnav prev" id="vprev" type="button" aria-label="Visuel précédent">‹</button><button class="vnav next" id="vnext" type="button" aria-label="Visuel suivant">›</button><span class="vcount" id="vcount" aria-hidden="true">1 / ${n}</span><div class="vdots" id="vdots">${sl.map((_,i)=>`<button type="button" data-go="${i}" aria-label="Visuel ${i+1}"></button>`).join("")}</div>`:""}
+    ${n>1?`<button class="vnav prev" id="vprev" type="button" aria-label="Visuel précédent">‹</button><button class="vnav next" id="vnext" type="button" aria-label="Visuel suivant">›</button><span class="vcount" id="vcount" aria-hidden="true">1 / ${n}</span><div class="${st?"vbars":"vdots"}" id="vdots">${sl.map((_,i)=>`<button type="button" data-go="${i}" aria-label="Visuel ${i+1}"></button>`).join("")}</div>`:""}
     <a class="vzoom" id="vzoom" href="${esc(sl[0].type==="video"?sl[0].video:sl[0].full)}" target="_blank" rel="noopener" title="Agrandir" aria-label="Agrandir">⤢</a>
   </div>`;
 }
 function actsHtml(t){
   const sl=slidesOf(t), n=sl.length; if(!n)return"";
   const i=Math.min(vIdx,n-1), x=sl[i];
-  return `<span class="meta">${n>1?`Visuel <b>${i+1}</b> sur ${n}`:x.type==="video"?"La vidéo":"Le visuel"}</span>`+(rmAsk===x.id
+  const st=isStory(t);
+  return `<span class="meta">${n>1?`${st?"Écran":"Visuel"} <b>${i+1}</b> sur ${n}`:x.type==="video"?"La vidéo":st?"L'écran":"Le visuel"}</span>`+(rmAsk===x.id
     ?`<button class="btn danger sm" type="button" data-act="rmyes">Oui, retirer</button><button class="btn ghost sm" type="button" data-act="rmno">Annuler</button>`
     :`<button class="btn ghost sm" type="button" data-act="rep">Remplacer</button><button class="btn ghost sm" type="button" data-act="rm">Retirer</button>`);
 }
 function stripHtml(t){
   const sl=slidesOf(t), up=upsOf(t.id), any=sl.length+up.length, cur=Math.min(vIdx,Math.max(0,sl.length-1));
-  const help=any
+  const help=isStory(t)?(any
+    ?(canManage?"Glisse d'autres écrans ici pour les ajouter à la séquence. Fais glisser les miniatures pour changer l'ordre, ou dépose un fichier sur une miniature pour la remplacer."
+               :"Glissez d'autres écrans ici pour les ajouter à la séquence. Faites glisser les miniatures pour changer l'ordre, ou déposez un fichier sur une miniature pour la remplacer.")
+    :(canManage?"Glisse ici les écrans de la story dans l'ordre (images ou vidéos), ou clique sur +.":"Glissez ici les écrans de la story dans l'ordre (images ou vidéos), ou cliquez sur +."))
+    :any
     ?(canManage?"Glisse d'autres images ou vidéos ici pour les ajouter. Fais glisser les miniatures pour changer l'ordre, ou dépose un fichier sur une miniature pour la remplacer."
                :"Glissez d'autres images ou vidéos ici pour les ajouter. Faites glisser les miniatures pour changer l'ordre, ou déposez un fichier sur une miniature pour la remplacer.")
     :(canManage?"Glisse ici une image, plusieurs images (carrousel) ou une vidéo, ou clique sur +.":"Glissez ici une image, plusieurs images (carrousel) ou une vidéo, ou cliquez sur +.");
@@ -533,7 +568,7 @@ function wireViewer(t){
     if(i!==vIdx&&rmAsk)rmAsk=null;
     vIdx=i; for(let k=i-1;k<=i+1;k++)load(k);
     if($("vcount"))$("vcount").textContent=(i+1)+" / "+n;
-    $$("#vdots button").forEach((d,k)=>{if(k===i)d.setAttribute("aria-current","true");else d.removeAttribute("aria-current");});
+    $$("#vdots button").forEach((d,k)=>{if(k===i)d.setAttribute("aria-current","true");else d.removeAttribute("aria-current");d.classList.toggle("seen",k<i);});
     if($("vprev"))$("vprev").disabled=i<=0;
     if($("vnext"))$("vnext").disabled=i>=n-1;
     const x=sl[i]; if(x&&$("vzoom"))$("vzoom").href=x.type==="video"?x.video:x.full;
@@ -547,7 +582,7 @@ function wireViewer(t){
   if($("vprev"))$("vprev").onclick=()=>go(vIdx-1);
   if($("vnext"))$("vnext").onclick=()=>go(vIdx+1);
   $$("#vdots button").forEach(d=>{d.onclick=()=>go(+d.dataset.go);});
-  const big=k=>openLightbox(tiles.find(x=>x.id===t.id)||t,k);
+  const big=k=>{const cur=tiles.find(x=>x.id===t.id)||t;if(isStory(cur))openStory(cur,k);else openLightbox(cur,k);};
   tr.addEventListener("click",e=>{const s=e.target.closest(".slide"),k=slides.indexOf(s);if(k>=0)big(k);});
   if($("vzoom"))$("vzoom").addEventListener("click",e=>{e.preventDefault();big(vIdx);});
   v.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target===v){e.preventDefault();big(vIdx);}else if(e.key==="ArrowLeft"){e.preventDefault();go(vIdx-1);}else if(e.key==="ArrowRight"){e.preventDefault();go(vIdx+1);}});
@@ -589,6 +624,8 @@ function openLightbox(t,i){
   const sl=slidesOf(t), n=sl.length; if(!n)return;
   i=Math.max(0,Math.min(n-1,i||0));
   const box=$("vbox"), inn=$("vboxIn");
+  if(lb&&lb.stop)lb.stop();
+  inn.classList.remove("story");
   inn.innerHTML=`${n>1?`<span class="lb-count" id="lbCount" aria-live="polite"></span>`:""}
     <div class="lb-track" id="lbTrack" tabindex="-1">${sl.map((x,k)=>`<div class="lb-slide${x.type==="video"?" video":""}" role="group" aria-label="Slide ${k+1} sur ${n}">${lbIdle(x,false)}</div>`).join("")}</div>
     ${n>1?`<button class="lb-nav prev" id="lbPrev" type="button" aria-label="Slide précédente">‹</button><button class="lb-nav next" id="lbNext" type="button" aria-label="Slide suivante">›</button>`:""}
@@ -620,12 +657,20 @@ function openLightbox(t,i){
 }
 $("vboxClose").onclick=()=>$("vbox").close();
 $("vbox").addEventListener("keydown",e=>{
+  if(lb&&lb.story){
+    if(e.key==="ArrowLeft"){e.preventDefault();lb.prev();}
+    else if(e.key==="ArrowRight"){e.preventDefault();lb.next();}
+    else if(e.key===" "&&!e.target.closest("[data-end],#stPause,#stMute")){e.preventDefault();lb.toggle();}
+    return;
+  }
   if(!lb||lb.n<2||e.target.tagName==="VIDEO")return;
   if(e.key==="ArrowLeft"){e.preventDefault();lb.go(lb.i-1);}else if(e.key==="ArrowRight"){e.preventDefault();lb.go(lb.i+1);}
 });
 // Un clic à côté du visuel ferme la visionneuse
-$("vbox").addEventListener("click",e=>{const el=e.target;if(el===$("vbox")||el===$("vboxIn")||el.classList.contains("lb-track")||el.classList.contains("lb-slide"))$("vbox").close();});
+$("vbox").addEventListener("click",e=>{const el=e.target;if(el===$("vbox")||el===$("vboxIn")||el.classList.contains("lb-track")||el.classList.contains("lb-slide")||el.classList.contains("st-stage"))$("vbox").close();});
 $("vbox").addEventListener("close",()=>{
+  if(lb&&lb.stop)lb.stop();
+  $("vboxIn").classList.remove("story");
   $$("#vboxIn video").forEach(v=>{v.pause();v.removeAttribute("src");v.load();});
   $("vboxIn").innerHTML="";
   // La fiche se place sur la dernière slide regardée
@@ -634,6 +679,124 @@ $("vbox").addEventListener("close",()=>{
 });
 $("dlg").addEventListener("click",e=>{if(e.target===$("dlg"))$("dlg").close();});
 
+/* ---------- lecteur de stories : écran après écran, comme sur Instagram ---------- */
+// Une image reste 5 s, une vidéo jusqu'à sa fin ; toucher à droite passe à l'écran suivant, à gauche revient,
+// garder le doigt appuyé met en pause. À la fin de la séquence, le client la valide ou demande des modifications.
+const STORY_MS=5000;
+const ICO={
+  pause:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>',
+  play:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>',
+  replay:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" fill="currentColor"/></svg>',
+  sound:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 8.5a4.5 4.5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  muted:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+let stMuted=false;
+function openStory(t,i){
+  const sl=slidesOf(t), n=sl.length; if(!n)return;
+  i=Math.max(0,Math.min(n-1,i||0));
+  const box=$("vbox"), inn=$("vboxIn");
+  if(lb&&lb.stop)lb.stop();
+  inn.classList.add("story");
+  inn.innerHTML=`<div class="st-stage">
+    <button class="lb-nav prev" id="lbPrev" type="button" aria-label="Écran précédent">‹</button>
+    <div class="st-frame" id="stFrame" tabindex="-1" role="group" aria-roledescription="story" aria-label="${esc(t.subject)}">
+      <div class="st-bars" aria-hidden="true">${sl.map(()=>"<span><i></i></span>").join("")}</div>
+      <div class="st-head"><span class="st-tx"><b>${esc(t.subject)}</b><small>${esc(longLabel(t.date))} · <span id="stNum"></span></small></span><button class="st-btn" id="stMute" type="button" hidden></button><button class="st-btn" id="stPause" type="button"></button></div>
+      <div class="st-media" id="stMedia"></div>
+      <button class="st-tap back" id="stTapPrev" type="button" aria-label="Écran précédent"></button>
+      <button class="st-tap fwd" id="stTapNext" type="button" aria-label="Écran suivant"></button>
+      <div class="st-end" id="stEnd" hidden></div>
+    </div>
+    <button class="lb-nav next" id="lbNext" type="button" aria-label="Écran suivant">›</button>
+  </div>`;
+  const frame=$("stFrame"), media=$("stMedia"), endEl=$("stEnd"), bars=[...inn.querySelectorAll(".st-bars i")];
+  const me=lb={i:-1,n,story:true};
+  let t0=0, acc=0, paused=false, done=false, raf=0, vid=null, holdT=0, holding=false, heldUntil=0;
+  const setBars=(k,p)=>bars.forEach((b,j)=>{b.style.width=(j<k?100:j>k?0:Math.round(Math.min(1,p)*1000)/10)+"%";});
+  const paintPause=()=>{const b=$("stPause");b.innerHTML=done?ICO.replay:paused?ICO.play:ICO.pause;b.setAttribute("aria-label",done?"Revoir la story":paused?"Reprendre":"Pause");};
+  const paintMute=()=>{const b=$("stMute");b.innerHTML=stMuted?ICO.muted:ICO.sound;b.setAttribute("aria-label",stMuted?"Activer le son":"Couper le son");};
+  const unload=()=>{if(vid){vid.pause();vid.removeAttribute("src");vid.load();vid=null;}};
+  const play=()=>{
+    const v=vid; if(!v)return;
+    const p=v.play();
+    // Son refusé par le navigateur : la vidéo repart sans le son (le bouton permet de le remettre).
+    if(p&&p.catch)p.catch(()=>{if(lb!==me||vid!==v)return;if(!v.muted){v.muted=stMuted=true;paintMute();v.play().catch(()=>{if(vid===v){paused=true;paintPause();}});}else{paused=true;paintPause();}});
+  };
+  const tick=()=>{
+    if(lb!==me||done)return;
+    const p=vid?(vid.duration?vid.currentTime/vid.duration:0):(acc+(paused?0:performance.now()-t0))/STORY_MS;
+    setBars(me.i,p);
+    if(!vid&&!paused&&p>=1){next();return;}
+    raf=requestAnimationFrame(tick);
+  };
+  const show=k=>{
+    unload(); done=false; paused=false; endEl.hidden=true; endEl.innerHTML="";
+    me.i=k; acc=0; t0=performance.now();
+    const x=sl[k];
+    $("stNum").textContent=(k+1)+" / "+n;
+    $("lbPrev").disabled=k<=0; $("lbNext").disabled=false;
+    if(x.type==="video"){
+      media.innerHTML=`<video playsinline preload="auto" poster="${esc(x.full)}" src="${esc(x.video)}"></video>`;
+      const v=vid=media.querySelector("video"); v.muted=stMuted;
+      v.addEventListener("ended",()=>{if(vid===v)next();});
+      v.addEventListener("error",()=>{if(vid!==v)return;vid=null;media.innerHTML=`<img alt="" src="${esc(x.full)}"><p class="vbox-err st-err">Ce navigateur ne sait pas lire cette vidéo. <a href="${esc(x.video)}" download>Télécharger la vidéo</a></p>`;acc=0;t0=performance.now();});
+      play();
+    }else{
+      media.innerHTML=`<img alt="" src="${esc(x.full)}">`;
+    }
+    const nx=sl[k+1]; if(nx){const im=new Image();im.src=nx.full;}
+    $("stMute").hidden=x.type!=="video";
+    paintPause(); paintMute(); setBars(k,0);
+    cancelAnimationFrame(raf); raf=requestAnimationFrame(tick);
+    const ae=root.activeElement; if(!ae||ae.disabled||!inn.contains(ae))frame.focus({preventScroll:true});
+  };
+  const finish=()=>{
+    done=true; cancelAnimationFrame(raf); setBars(n,0); paintPause();
+    $("lbNext").disabled=true;
+    const r=reviews[t.id]||{}, here=$("dlg").open&&openId===t.id&&!!$("rok");
+    endEl.innerHTML=`<p class="st-end-t">${r.validated?"Story validée ✓":"Fin de la story"}</p>`
+      +(here&&!r.validated?`<p class="st-end-q">${r.changes?"Des modifications sont demandées. Tout est bon maintenant ?":"Tout est bon pour vous ?"}</p><button class="btn st-ok" type="button" data-end="ok">✓ Valider la story</button><button class="btn st-fix" type="button" data-end="fix">✎ Demander des modifications</button>`:"")
+      +`<button class="btn ghost st-again" type="button" data-end="replay">↺ Revoir</button>`;
+    endEl.hidden=false;
+    const b=endEl.querySelector("button"); if(b)b.focus({preventScroll:true});
+  };
+  function next(){if(done)return;if(me.i<n-1)show(me.i+1);else finish();}
+  const prev=()=>{if(done){show(n-1);return;}show(Math.max(0,me.i-1));};
+  const setPaused=v=>{
+    if(done||v===paused)return;
+    paused=v;
+    if(v){acc+=performance.now()-t0;if(vid)vid.pause();}else{t0=performance.now();if(vid)play();}
+    paintPause();
+  };
+  me.next=next; me.prev=prev; me.go=k=>show(Math.max(0,Math.min(n-1,k)));
+  me.toggle=()=>{if(done)show(0);else setPaused(!paused);};
+  me.pause=()=>setPaused(true);
+  me.stop=()=>{cancelAnimationFrame(raf);clearTimeout(holdT);unload();};
+  $("stPause").onclick=()=>me.toggle();
+  $("stMute").onclick=()=>{stMuted=!stMuted;if(vid)vid.muted=stMuted;paintMute();if(vid&&!paused&&vid.paused)play();};
+  $("lbPrev").onclick=prev; $("lbNext").onclick=next;
+  // Toucher : à droite l'écran suivant, à gauche le précédent ; appui long : pause tant que le doigt reste posé.
+  frame.addEventListener("pointerdown",e=>{if(!e.target.classList.contains("st-tap"))return;clearTimeout(holdT);holdT=setTimeout(()=>{holding=true;setPaused(true);},260);});
+  const release=()=>{clearTimeout(holdT);if(holding){holding=false;heldUntil=performance.now()+400;setPaused(false);}};
+  ["pointerup","pointercancel","pointerleave"].forEach(ev=>frame.addEventListener(ev,release));
+  frame.addEventListener("contextmenu",e=>{if(e.target.classList.contains("st-tap"))e.preventDefault();});
+  $("stTapPrev").onclick=()=>{if(performance.now()<heldUntil)return;prev();};
+  $("stTapNext").onclick=()=>{if(performance.now()<heldUntil)return;next();};
+  endEl.addEventListener("click",e=>{
+    const b=e.target.closest("[data-end]"); if(!b)return;
+    const a=b.dataset.end;
+    if(a==="replay"){show(0);return;}
+    box.close();
+    const c=$(a==="ok"?"rok":"rfix");
+    if(c&&!c.checked){c.checked=true;c.dispatchEvent(new Event("change"));}
+    if(a==="fix"&&$("rnote"))$("rnote").focus();
+    if(a==="ok")setStatus("Story validée ✓");
+  });
+  if(!box.open)box.showModal();
+  show(i);
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&lb&&lb.pause)lb.pause();});
+
 function fillSheet(id,refresh){
   const t=tiles.find(x=>x.id===id); if(!t){$("dlg").close();return;}
   const r=reviews[id]||{};
@@ -641,45 +804,49 @@ function fillSheet(id,refresh){
   const ae=root.activeElement;
   if(refresh&&ae&&$("sheet").contains(ae)&&(ae.tagName==="TEXTAREA"||/^(text|url|date)$/.test(ae.type||"")))return;
   const old=$("viewer"), keep=old&&old.dataset.key===viewerKey(t)?old:null;
-  const others=todoList().filter(x=>x.id!==id);
+  const st=isStory(t), ns=slidesOf(t).length;
+  const others=todoAll().filter(x=>x.id!==id);
   $("sheet").innerHTML=`
   <div class="col media" id="mediacol">
     <div id="vslot"></div>
+    ${st&&ns?`<button class="btn splay" id="splay" type="button">▶ Regarder la story${ns>1?" ("+ns+" écrans)":""}</button>`:""}
     ${canArrange?stripHtml(t):""}
   </div>
   <div class="col">
     <div>
+      ${st?'<span class="skind">Story</span>':""}
       <p class="when">${esc(longLabel(t.date))}</p>
       <h2 id="dlgTitle">${esc(t.subject)}</h2>
     </div>
     ${canManage?`
     <div class="row">
       <div class="field" style="flex:0 0 170px"><label for="fdate">Date</label><input id="fdate" type="date" value="${esc(t.date)}"></div>
-      <div class="field" style="flex:1 1 200px"><label for="fsubj">Titre du post</label><input id="fsubj" type="text" value="${esc(t.subject)}"></div>
+      <div class="field" style="flex:1 1 200px"><label for="fsubj">${st?"Titre de la story":"Titre du post"}</label><input id="fsubj" type="text" value="${esc(t.subject)}"></div>
     </div>
-    <label class="check"><input type="checkbox" id="fclient" ${t.kind==="client"?"checked":""}> ${esc(clientLabel())}</label>
+    ${st?"":`<label class="check"><input type="checkbox" id="fclient" ${t.kind==="client"?"checked":""}> ${esc(clientLabel())}</label>
     <div class="field">
       <span class="lab">Format</span>
       <div class="status-pick" role="radiogroup" aria-label="Format">
         ${Object.entries(FMT).map(([v,l])=>`<label><input type="radio" name="fformat" value="${v}" ${formatOf(t)===v?"checked":""}> ${l}</label>`).join("")}
       </div>
-    </div>`:(formatOf(t)?`<p class="meta" style="margin:0">Format : ${FMT[formatOf(t)]}</p>`:"")}
+    </div>`}`:(formatOf(t)?`<p class="meta" style="margin:0">Format : ${FMT[formatOf(t)]}</p>`:"")}
     ${formatOf(t)==="single"||(!canManage&&!t.folder)?"":`<div class="field">
       <span class="lab">${linkInfo(t).lab}${canManage?" (facultatif)":""}</span>
       ${t.folder?`<a class="foldercard" href="${esc(t.folder)}" target="_blank" rel="noopener">${linkInfo(t).big}<span>${linkInfo(t).label}</span></a>`:(canManage?"":'<span class="meta">Aucun lien ajouté.</span>')}
       ${canManage?`<input id="ffolder" type="url" placeholder="${linkInfo(t).ph}" value="${esc(t.folder||"")}" aria-label="${linkInfo(t).lab}">`:""}
     </div>`}
     ${t.kind==="client"?`<p class="meta" style="margin:0">Post « ${esc(clientLabel().toLowerCase())} » : pas de validation nécessaire.</p>`:`<div class="box">
-      <h3>Validation</h3>
+      <h3>${st?"Validation de la story":"Validation"}</h3>
+      ${st?`<p class="meta" style="margin:0">${canManage?"Le client regarde la séquence en entier puis la valide d'un coup.":"Regardez la séquence en entier, puis validez-la d'un coup ou demandez des modifications."}</p>`:""}
       <div class="status-pick">
-        <label class="ok"><input type="checkbox" id="rok" ${r.validated?"checked":""}> ✓ Validé</label>
+        <label class="ok"><input type="checkbox" id="rok" ${r.validated?"checked":""}> ✓ ${st?"Validée":"Validé"}</label>
         <label class="fix"><input type="checkbox" id="rfix" ${r.changes&&!r.validated?"checked":""}> ✎ Modifications</label>
       </div>
       <span class="meta" id="rmeta">${r.at?"Mis à jour"+(r.byName?" par "+esc(r.byName):"")+" le "+when(r.at):""}</span>
-      ${others.length?`<button class="btn ghost sm next" id="rnext" type="button">Publication suivante à valider →</button>`:""}
+      ${others.length?`<button class="btn ghost sm next" id="rnext" type="button">${isStory(others[0])?"Story suivante à valider →":"Publication suivante à valider →"}</button>`:""}
     </div>`}
     ${commentsHtml(t)}
-    ${canManage?`<div class="confirm" id="delzone">${confirmDel?'Supprimer ce post et son visuel ? <button class="btn danger sm" id="delyes" type="button">Oui, supprimer</button><button class="btn ghost sm" id="delno" type="button">Annuler</button>':'<button class="btn danger sm" id="del" type="button">Supprimer le post</button>'}</div>`:""}
+    ${canManage?`<div class="confirm" id="delzone">${confirmDel?`${st?"Supprimer cette story et ses écrans ?":"Supprimer ce post et son visuel ?"} <button class="btn danger sm" id="delyes" type="button">Oui, supprimer</button><button class="btn ghost sm" id="delno" type="button">Annuler</button>`:`<button class="btn danger sm" id="del" type="button">${st?"Supprimer la story":"Supprimer le post"}</button>`}</div>`:""}
   </div>`;
   mountViewer(t,keep);
   const th=$("thread"); if(th)th.scrollTop=th.scrollHeight;
@@ -803,7 +970,8 @@ function wireSheet(t){
     else if(b.hasAttribute("data-cno")){cdelAsk=null;fillSheet(id,false);}
     else if(b.dataset.cyes)deleteComment(id,b.dataset.cyes);
   });
-  on("rnext","click",()=>{const n=todoList().find(x=>x.id!==id);if(n)openSheet(n.id);});
+  on("rnext","click",()=>{const n=todoAll().find(x=>x.id!==id);if(!n)return;if(isStory(n))openStoryCard(n.id);else openSheet(n.id);});
+  on("splay","click",()=>{const cur=tiles.find(x=>x.id===id);if(cur)openStory(cur,0);});
   on("del","click",()=>{confirmDel=true;fillSheet(id,false);});
   on("delno","click",()=>{confirmDel=false;fillSheet(id,false);});
   on("delyes","click",async()=>{
@@ -852,7 +1020,7 @@ function wireFeed(){
     addPost(isoOf(d),$("add"));
   };
   const delInfo=()=>{
-    const m=$("delmonthSel").value, list=tiles.filter(t=>monthOf(t)===m), withMedia=list.filter(t=>t.media).length;
+    const m=$("delmonthSel").value, list=posts().filter(t=>monthOf(t)===m), withMedia=list.filter(t=>t.media).length;
     $("delmonthInfo").textContent=list.length+" post"+(list.length>1?"s":"")+(withMedia?", dont "+withMedia+" avec visuel,":"")+" ser"+(list.length>1?"ont supprimés":"a supprimé")+" avec les validations.";
   };
   $("delmonthBtn").onclick=()=>{
@@ -868,7 +1036,7 @@ function wireFeed(){
     const res=await write(()=>api("feeds/"+ID+"/delete-month",{body:{month:m}}));
     btn.disabled=false;
     if(res){
-      tiles=tiles.filter(t=>monthOf(t)!==m); settings={...settings,months:(settings.months||[]).filter(x=>x!==m)};
+      tiles=tiles.filter(t=>isStory(t)||monthOf(t)!==m); settings={...settings,months:(settings.months||[]).filter(x=>x!==m)};
       $("delmonthPanel").hidden=true; rerender(); setStatus(monthName(m)+" supprimé.");
     }
   };
@@ -877,15 +1045,15 @@ function wireFeed(){
 /* ---------- calendrier ---------- */
 let calMonth=null;
 function defaultCalMonth(){
-  const ms=[...new Set(tiles.map(monthOf).filter(Boolean))].sort();
+  const ms=[...new Set([...posts(),...stories()].map(monthOf).filter(Boolean))].sort();
   if(!ms.length||ms.includes(thisMonth))return thisMonth;
   return ms.find(m=>m>thisMonth)||ms[ms.length-1];
 }
 function chipHtml(t){
   const st=stateOf(t), has=!!thumbUrl(t.media);
-  const cls=t.kind==="client"?"client":st||"";
-  const word=t.kind==="client"?clientLabel():st==="ok"?"✓ Validé":st==="fix"?"✎ À modifier":st==="todo"?"À valider":"Visuel à venir";
-  return `<button class="chip ${cls}" type="button" data-id="${t.id}"${canManage?' draggable="true"':""}>${has?`<img alt="" src="${esc(thumbUrl(t.media))}" loading="lazy" decoding="async">`:'<span class="ni"></span>'}<span class="tx"><b>${esc(t.subject)}</b><small>${esc(word)}${FMT[formatOf(t)]?" · "+FMT[formatOf(t)]:""}</small></span></button>`;
+  const sto=isStory(t), cls=(t.kind==="client"?"client":st||"")+(sto?" story":"");
+  const word=t.kind==="client"?clientLabel():st==="ok"?(sto?"✓ Validée":"✓ Validé"):st==="fix"?"✎ À modifier":st==="todo"?"À valider":sto?"Écrans à venir":"Visuel à venir";
+  return `<button class="chip ${cls}" type="button" data-id="${t.id}"${canManage?' draggable="true"':""}>${has?`<img alt="" src="${esc(thumbUrl(t.media))}" loading="lazy" decoding="async">`:'<span class="ni"></span>'}<span class="tx"><b>${esc(t.subject)}</b><small>${sto?'<span class="sb">Story</span>':""}${esc(word)}${FMT[formatOf(t)]?" · "+FMT[formatOf(t)]:""}</small></span></button>`;
 }
 function renderCal(){
   if(!$("v-calendrier"))return;
@@ -896,19 +1064,20 @@ function renderCal(){
   const start=new Date(first); start.setDate(1-((first.getDay()+6)%7));
   const end=new Date(last); end.setDate(last.getDate()+(6-((last.getDay()+6)%7)));
   const byDay={};
-  feed().forEach(t=>{(byDay[t.date]=byDay[t.date]||[]).push(t);});
+  [...feed(),...stories()].forEach(t=>{(byDay[t.date]=byDay[t.date]||[]).push(t);});
   let h=["lun.","mar.","mer.","jeu.","ven.","sam.","dim."].map(d=>`<div class="wd">${d}</div>`).join("");
   for(const d=new Date(start);d<=end;d.setDate(d.getDate()+1)){
     const iso=isoOf(d), out=d.getMonth()!==m-1, list=byDay[iso]||[];
     h+=`<div class="day${out?" out":""}${iso===todayIso?" today":""}" data-d="${iso}"><span class="num">${d.getDate()}</span>${canManage?`<button class="plus" type="button" data-add="${iso}" aria-label="Ajouter un post le ${esc(longLabel(iso))}">+</button>`:""}${list.map(chipHtml).join("")}</div>`;
   }
   $("cal").innerHTML=h;
-  const monthPosts=feed().filter(t=>monthOf(t)===calMonth).sort((a,b)=>String(a.date).localeCompare(String(b.date))||a.pos-b.pos);
+  const monthPosts=[...feed(),...stories()].filter(t=>monthOf(t)===calMonth).sort((a,b)=>String(a.date).localeCompare(String(b.date))||(isStory(a)-isStory(b))||a.pos-b.pos);
   const days=[...new Set(monthPosts.map(t=>t.date))];
   $("agenda").innerHTML=days.length?days.map(iso=>{const d=dateOf(iso);return `<li><span class="ad">${d.getDate()}<small>${WD[d.getDay()]}</small></span><div class="ac">${monthPosts.filter(t=>t.date===iso).map(chipHtml).join("")}</div></li>`;}).join("")
     :`<li class="hint" style="display:block;padding:20px 0">Aucun post prévu en ${esc(monthName(calMonth).toLowerCase())}.</li>`;
   const n=s=>monthPosts.filter(t=>stateOf(t)===s).length;
-  $("calSum").innerHTML=monthPosts.length?`<span><b>${monthPosts.length}</b> post${monthPosts.length>1?"s":""} en ${esc(monthName(calMonth).toLowerCase())}</span>${n("todo")?`<span><b>${n("todo")}</b> à valider</span>`:""}${n("fix")?`<span><b>${n("fix")}</b> à modifier</span>`:""}${n("ok")?`<span><b>${n("ok")}</b> validé${n("ok")>1?"s":""}</span>`:""}`
+  const nPosts=monthPosts.filter(t=>!isStory(t)).length, nStories=monthPosts.length-nPosts;
+  $("calSum").innerHTML=monthPosts.length?`${nPosts||!nStories?`<span><b>${nPosts}</b> post${nPosts>1?"s":""} en ${esc(monthName(calMonth).toLowerCase())}</span>`:""}${nStories?`<span><b>${nStories}</b> stor${nStories>1?"ies":"y"}</span>`:""}${n("todo")?`<span><b>${n("todo")}</b> à valider</span>`:""}${n("fix")?`<span><b>${n("fix")}</b> à modifier</span>`:""}${n("ok")?`<span><b>${n("ok")}</b> validé${n("ok")>1?"s":""}</span>`:""}`
     :`<span>Aucun post prévu ce mois-ci.${canManage?" Clique sur le + d'un jour pour en ajouter un.":""}</span>`;
   if(canManage&&monthPosts.length)$("calSum").innerHTML+=`<span class="tipdrag">Glisse un post sur un autre jour pour changer sa date : le feed suit. Pour changer de mois, garde-le une seconde sur ‹ ou ›.</span>`;
   $("calAdd").hidden=!canManage;
@@ -931,6 +1100,7 @@ function renderCal(){
       if(t&&t.date!==iso){
         const other=monthOf(t)!==iso.slice(0,7);
         moveToDate(id,iso);
+        if(isStory(t)){setStatus("Story « "+t.subject+" » déplacée au "+longLabel(iso)+".");return;}
         setStatus("« "+t.subject+" » déplacé au "+longLabel(iso)+(other?", et dans le feed de "+monthName(iso.slice(0,7)).toLowerCase():", et à sa place dans le feed")+".");
       }
     });
@@ -953,6 +1123,74 @@ if($("v-calendrier")){
   $("calNext").onclick=()=>{calMonth=addMonths(calMonth,1);renderCal();};
   $("calToday").onclick=()=>{calMonth=thisMonth;renderCal();};
   $("calAdd").onclick=()=>{addPost(calMonth===thisMonth?todayIso:calMonth+"-01",$("calAdd"));};
+}
+
+/* ---------- stories : une séquence par jour, validée d'un bloc ---------- */
+const SMKEY="fc-smonth-"+ID;
+let smonth=store.get(SMKEY)||null;
+function defaultStoryMonth(){
+  const todo=storyTodo(); if(todo.length)return monthOf(todo[0]);
+  const ms=[...new Set(stories().map(monthOf).filter(Boolean))].sort();
+  if(!ms.length||ms.includes(thisMonth))return thisMonth;
+  return ms.find(m=>m>thisMonth)||ms[ms.length-1];
+}
+function storyCard(t){
+  const sl=slidesOf(t), n=sl.length, has=!!fullUrl(t.media), up=upsOf(t.id), upPrev=!has&&up.find(u=>u.preview), st=stateOf(t);
+  const vids=sl.filter(x=>x.type==="video").length, nc=commentsOf(t.id).length;
+  const img=has?`<img alt="" src="${esc(thumbUrl(t.media))}" loading="lazy" decoding="async">`:upPrev?`<img alt="" src="${esc(upPrev.preview)}">`
+    :`<div class="ph"><span class="subj">${esc(t.subject)}</span><span>${canArrange?"Déposez les écrans de la story":"Écrans à venir"}</span></div>`;
+  const stamp=st==="ok"?'<span class="stamp ok"><i>✓</i>Validée</span>':st==="fix"?'<span class="stamp fix"><i>✎</i>À modifier</span>':st==="todo"?'<span class="stamp todo"><i></i>À valider</span>':"";
+  const aria=longLabel(t.date)+", story "+t.subject+(n?", "+n+" écran"+(n>1?"s":""):"")+({ok:", validée",fix:", à modifier",todo:", à valider"}[st]||"")+(nc?", "+nc+" commentaire"+(nc>1?"s":""):"");
+  return `<div class="scard${has||upPrev?"":" empty"}${st==="ok"?" done":""}" role="button" tabindex="0" data-id="${t.id}" aria-label="${esc(aria)}">${img}`
+    +(n>1?`<div class="sbars" aria-hidden="true">${sl.map(()=>"<i></i>").join("")}</div>`:"")
+    +stamp+`<span class="snote">${noteTag(t)}</span>`
+    +`<span class="sfoot"><b>${esc(label(t.date))}</b><small>${esc(t.subject)}</small>${n?`<span class="sn">${n} écran${n>1?"s":""}${vids?" · "+vids+" vidéo"+(vids>1?"s":""):""}</span>`:""}</span>`
+    +(up.length?`<div class="busy"><span class="spin"></span><span data-upt="${t.id}">${upLabel(t.id)}</span></div>`:"")+`</div>`;
+}
+// Le client qui ouvre une story la regarde d'abord en entier ; sa fiche (validation, commentaires) est juste derrière.
+function openStoryCard(id){
+  openSheet(id);
+  const t=tiles.find(x=>x.id===id);
+  if(!canManage&&t&&slidesOf(t).length)openStory(t,0);
+}
+function renderStories(){
+  if(!$("v-stories"))return;
+  const all=stories();
+  if(!smonth||(!canManage&&!all.some(t=>monthOf(t)===smonth)))smonth=defaultStoryMonth();
+  const set=new Set([...all.map(monthOf).filter(Boolean),smonth]);
+  if(canManage){set.add(thisMonth);set.add(addMonths(thisMonth,1));}
+  const ms=[...set].sort();
+  $("smonths").innerHTML=ms.map(m=>{const todo=all.some(t=>monthOf(t)===m&&stateOf(t)==="todo");return `<button class="mtab" type="button" data-m="${m}" aria-pressed="${m===smonth}">${esc(monthName(m))}${todo?'<span class="mdot" title="Stories à valider"></span>':""}</button>`;}).join("");
+  $("smonths").querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{smonth=b.dataset.m;store.set(SMKEY,smonth);renderStories();});
+  const n=s=>all.filter(t=>stateOf(t)===s).length;
+  $("scounts").innerHTML=`<li><b>${n("todo")}</b><span>à valider</span></li><li><b>${n("fix")}</b><span>à modifier</span></li><li><b>${n("ok")}</b><span>validée${n("ok")>1?"s":""}</span></li>`;
+  const list=all.filter(t=>monthOf(t)===smonth), g=$("sgrid"), mn=esc(monthName(smonth).toLowerCase());
+  g.innerHTML=list.length?list.map(storyCard).join("")
+    :`<p class="hint sempty">${canManage?`Aucune story en ${mn} : clique sur « Ajouter une story », ou importe-les avec ton fichier Excel (« Story » dans la colonne Format).`:`Aucune story en ${mn}.`}</p>`;
+  g.querySelectorAll(".scard").forEach(el=>{
+    const id=el.dataset.id;
+    el.addEventListener("click",e=>{if(e.target.closest(".folder-link"))return;openStoryCard(id);});
+    el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openStoryCard(id);}});
+    if(!canArrange)return;
+    el.addEventListener("dragover",e=>{if(hasFiles(e)){e.preventDefault();e.dataTransfer.dropEffect="copy";el.classList.add("file-over");}});
+    el.addEventListener("dragleave",()=>el.classList.remove("file-over"));
+    el.addEventListener("drop",e=>{if(!hasFiles(e))return;e.preventDefault();el.classList.remove("file-over");const fs=[...e.dataTransfer.files];if(fs.length)addFiles(id,fs);});
+  });
+}
+function wireStories(){
+  if(!$("v-stories"))return;
+  const touch=matchMedia("(hover: none) and (pointer: coarse)").matches;
+  $("shint").textContent=canManage?"Une story, c'est la séquence d'une journée : glisse ses écrans (images ou vidéos) sur sa carte, dans l'ordre. Le client la regarde en entier, comme sur Instagram, puis la valide d'un coup."
+    :(touch?"Touchez":"Cliquez sur")+" une story pour la regarder en entier, comme sur Instagram, puis validez-la ou demandez des modifications.";
+  $("sownerbar").hidden=!canManage;
+  if(!canManage)return;
+  $("storyAdd").onclick=()=>{
+    // Le premier jour libre du mois affiché (à partir d'aujourd'hui pour le mois en cours)
+    const taken=new Set(stories().map(t=>t.date)), [yy,mo]=smonth.split("-").map(Number), last=new Date(yy,mo,0).getDate();
+    let d=smonth===thisMonth?now.getDate():1;
+    while(d<last&&taken.has(isoOf(new Date(yy,mo-1,d))))d++;
+    addStory(isoOf(new Date(yy,mo-1,d)),$("storyAdd"));
+  };
 }
 
 /* ---------- questionnaire ---------- */
@@ -1348,7 +1586,7 @@ function parseDate(v,d1904){
   if((m=/(\d{1,2})(?:er)?\s+([a-z]+)\.?(?:\s+(\d{4}))?/.exec(s))){const w=MONTH_WORDS.find(([k])=>m[2].startsWith(k));if(w)return mkDate(m[3]?+m[3]:null,w[1],+m[1]);}
   return null;
 }
-function mapFormat(v){const n=norm(v);if(!n)return null;if(/car+ou?s+el|carousel|slide/.test(n))return"carousel";if(/reel|video|tiktok/.test(n))return"reel";if(/simple|single|image|photo|post|statique|visuel/.test(n))return"single";return null;}
+function mapFormat(v){const n=norm(v);if(!n)return null;if(/stor/.test(n))return"story";if(/car+ou?s+el|carousel|slide/.test(n))return"carousel";if(/reel|video|tiktok/.test(n))return"reel";if(/simple|single|image|photo|post|statique|visuel/.test(n))return"single";return null;}
 const isYes=v=>v===true||v===1||/^(oui|yes|x|1|vrai|true|client)/.test(norm(v));
 const RX={date:/date|^jour|^quand/,client:/gere|client/,folder:/lien|url|drive|dossier|link/,format:/format|type/,subject:/titre|sujet|theme|post|publication|contenu|idee|accroche|description|texte/};
 function findColumns(rows){
@@ -1370,6 +1608,8 @@ function findColumns(rows){
   return sub<0?null:{start:0,map:{date:best,subject:sub}};
 }
 let impRows=[];
+// « 3 posts », « 1 post et 2 stories »
+const impCount=(p,s)=>[p||!s?p+" post"+(p>1?"s":""):"",s?s+" stor"+(s>1?"ies":"y"):""].filter(Boolean).join(" et ");
 async function importFile(file){
   let parsed;
   try{
@@ -1383,7 +1623,8 @@ async function importFile(file){
     return;
   }
   const cols=findColumns(parsed.rows);
-  const existing=new Set(tiles.map(t=>t.date+"|"+norm(t.subject)));
+  const keyOf=(kind,date,subject)=>(kind==="story"?"story|":"")+date+"|"+norm(subject);
+  const existing=new Set(tiles.map(t=>keyOf(t.kind,t.date,t.subject)));
   const seenKeys=new Set(), bad=[];
   impRows=[];
   if(cols){
@@ -1392,9 +1633,10 @@ async function importFile(file){
       if(!r.some(c=>c!==null&&c!==undefined&&String(c).trim()!==""))return;
       const date=parseDate(r[map.date],parsed.d1904), subject=String(r[map.subject]??"").trim().replace(/\s+/g," ");
       if(!date||!subject){bad.push(start+k+1);return;}
-      const key=date+"|"+norm(subject), dup=existing.has(key)||seenKeys.has(key); seenKeys.add(key);
+      const fm=map.format!=null?mapFormat(r[map.format]):null, kind=fm==="story"&&storiesOn?"story":map.client!=null&&isYes(r[map.client])?"client":"feed";
+      const key=keyOf(kind,date,subject), dup=existing.has(key)||seenKeys.has(key); seenKeys.add(key);
       const folder=map.folder!=null?String(r[map.folder]??"").trim():"";
-      impRows.push({date,subject,format:map.format!=null?mapFormat(r[map.format]):null,folder:/^https?:\/\//i.test(folder)?folder:"",kind:map.client!=null&&isYes(r[map.client])?"client":"feed",dup});
+      impRows.push({date,subject,format:fm==="story"?null:fm,folder:/^https?:\/\//i.test(folder)?folder:"",kind,dup});
     });
   }
   impRows.sort((a,b)=>a.date.localeCompare(b.date));
@@ -1403,13 +1645,13 @@ async function importFile(file){
   if(!cols||!impRows.length){
     h+=`<p>Aucun post trouvé dans « ${esc(file.name)} ». Le fichier doit avoir une colonne <b>Date</b> et une colonne <b>Titre du post</b>.</p><p><a class="linkbtn" href="${esc(BOOT.template)}" download>Télécharger le modèle Excel</a></p><div class="row"><button class="btn ghost" type="button" id="impCancel">Fermer</button></div>`;
   }else{
-    h+=`<p class="lead" style="margin:0">« ${esc(file.name)} » : <b>${fresh.length} post${fresh.length>1?"s":""}</b> à ajouter${ms.length?" sur "+ms.map(m=>esc(monthName(m).toLowerCase())).join(", "):""}.</p>`;
+    h+=`<p class="lead" style="margin:0">« ${esc(file.name)} » : <b>${impCount(fresh.filter(r=>r.kind!=="story").length,fresh.filter(r=>r.kind==="story").length)}</b> à ajouter${ms.length?" sur "+ms.map(m=>esc(monthName(m).toLowerCase())).join(", "):""}.</p>`;
     const dups=impRows.length-fresh.length;
     if(dups)h+=`<p class="meta" style="margin:0">${dups} doublon${dups>1?"s":""} ignoré${dups>1?"s":""}, barré${dups>1?"s":""} ci-dessous : même date et même titre qu'un post déjà dans l'espace ou qu'une autre ligne du fichier.</p>`;
     if(bad.length)h+=`<p class="warn">${bad.length} ligne${bad.length>1?"s":""} ignorée${bad.length>1?"s":""} : date ou titre manquant ou illisible (ligne${bad.length>1?"s":""} ${bad.slice(0,8).join(", ")}${bad.length>8?"…":""}).</p>`;
-    h+=`<div class="tbl"><table class="data"><thead><tr><th>Date</th><th>Titre du post</th><th>Format</th><th>Lien</th><th>Client</th></tr></thead><tbody>${impRows.slice(0,300).map(r=>`<tr${r.dup?' class="dup"':""}><td>${esc(label(r.date))}</td><td>${esc(r.subject)}</td><td>${esc(FMT[r.format]||"")}</td><td>${r.folder?"✓":""}</td><td>${r.kind==="client"?"oui":""}</td></tr>`).join("")}</tbody></table></div>
+    h+=`<div class="tbl"><table class="data"><thead><tr><th>Date</th><th>Titre du post</th><th>Format</th><th>Lien</th><th>Client</th></tr></thead><tbody>${impRows.slice(0,300).map(r=>`<tr${r.dup?' class="dup"':""}><td>${esc(label(r.date))}</td><td>${esc(r.subject)}</td><td>${r.kind==="story"?"Story":esc(FMT[r.format]||"")}</td><td>${r.folder?"✓":""}</td><td>${r.kind==="client"?"oui":""}</td></tr>`).join("")}</tbody></table></div>
       ${impRows.length>300?`<p class="meta" style="margin:0">… et ${impRows.length-300} autres lignes.</p>`:""}
-      <div class="row">${fresh.length?`<button class="btn" type="button" id="impGo">Importer ${fresh.length} post${fresh.length>1?"s":""}</button><button class="btn ghost" type="button" id="impCancel">Annuler</button>`:`<span>Tous les posts de ce fichier sont déjà dans l'espace.</span><button class="btn ghost" type="button" id="impCancel">Fermer</button>`}<span class="meta" id="impMsg"></span></div>`;
+      <div class="row">${fresh.length?`<button class="btn" type="button" id="impGo">Importer ${impCount(fresh.filter(r=>r.kind!=="story").length,fresh.filter(r=>r.kind==="story").length)}</button><button class="btn ghost" type="button" id="impCancel">Annuler</button>`:`<span>Tous les posts de ce fichier sont déjà dans l'espace.</span><button class="btn ghost" type="button" id="impCancel">Fermer</button>`}<span class="meta" id="impMsg"></span></div>`;
   }
   $("imp").innerHTML=h;
   $("impCancel").onclick=()=>$("impDlg").close();
@@ -1418,19 +1660,22 @@ async function importFile(file){
 }
 async function runImport(rows){
   const go=$("impGo"); go.disabled=true; $("impCancel").disabled=true;
-  let created=0, dupes=0, skipped=0, firstMonth=null;
+  let cstories=0, created=0, dupes=0, skipped=0, firstMonth=null;
   for(let i=0;i<rows.length;i+=200){
     $("impMsg").textContent="Import en cours… "+Math.min(i+200,rows.length)+" / "+rows.length;
     const chunk=rows.slice(i,i+200).map(({date,subject,format,folder,kind})=>({date,subject,format,folder,kind}));
     const res=await write(()=>api("feeds/"+ID+"/tiles/bulk",{body:{rows:chunk}}));
     if(!res)break;
-    (res.tiles||[]).forEach(putTile); created+=res.created||0; dupes+=res.duplicates||0; skipped+=res.skipped||0;
+    (res.tiles||[]).forEach(t=>{putTile(t);if(isStory(t))cstories++;}); created+=res.created||0; dupes+=res.duplicates||0; skipped+=res.skipped||0;
   }
   $("impDlg").close();
   if(created){
-    firstMonth=rows.map(r=>r.date.slice(0,7)).sort().reverse()[0]; month=firstMonth; store.set(MKEY,month); calMonth=null;
+    const pm=rows.filter(r=>r.kind!=="story").map(r=>r.date.slice(0,7)).sort().reverse(), sm=rows.filter(r=>r.kind==="story").map(r=>r.date.slice(0,7)).sort();
+    if(pm.length){firstMonth=pm[0];month=firstMonth;store.set(MKEY,month);}
+    if(sm.length){smonth=sm[0];store.set(SMKEY,smonth);}
+    calMonth=null;
     rerender();
-    setStatus(created+" post"+(created>1?"s":"")+" importé"+(created>1?"s":"")+(dupes?", "+dupes+" déjà présent"+(dupes>1?"s":""):"")+(skipped?", "+skipped+" ligne"+(skipped>1?"s":"")+" ignorée"+(skipped>1?"s":""):"")+".");
+    setStatus(impCount(created-cstories,cstories)+" importé"+(created>1?"s":"")+(dupes?", "+dupes+" déjà présent"+(dupes>1?"s":""):"")+(skipped?", "+skipped+" ligne"+(skipped>1?"s":"")+" ignorée"+(skipped>1?"s":""):"")+".");
   }else if(dupes)setStatus("Tous ces posts étaient déjà dans l'espace.");
 }
 $("xlsPicker").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)importFile(f);});
@@ -1445,6 +1690,6 @@ if(quiz){
     if(Object.keys(qDirty).length)qTimer=setTimeout(()=>flushQuiz(false),1500);
   }
 }
-renderTop(); applySettings(); wireFeed(); badges();
+renderTop(); applySettings(); wireFeed(); wireStories(); badges();
 show(initialTab(),false);
 })();

@@ -13,6 +13,7 @@ class FC_REST {
 	const MAX_BYTES = 15728640; // 15 Mo : les images sont déjà réduites dans le navigateur avant l'envoi.
 	const MAX_VIDEO = 314572800; // 300 Mo : une vidéo est envoyée telle quelle, en morceaux.
 	const MAX_SLIDES = 20;        // comme Instagram : 20 visuels au plus dans un carrousel.
+	const MAX_SCREENS = 30;       // écrans d'une séquence de stories (une journée).
 	const MAX_PARTS  = 3;         // envois en cours en même temps, par personne.
 	const CLIENT_DAY = 3221225472; // 3 Go envoyés par jour au plus pour un compte client (filtre fc_client_daily_bytes).
 
@@ -129,6 +130,25 @@ class FC_REST {
 		return '' === $v ? null : $v;
 	}
 
+	/** Type de case : un post du feed, un post géré par le client, ou une séquence de stories. */
+	public static function clean_kind( $v ) {
+		return in_array( $v, array( 'client', 'story' ), true ) ? $v : 'feed';
+	}
+
+	/** Plus de place pour un visuel ? 20 dans un carrousel, 30 écrans dans une séquence de stories. */
+	private static function full( $tile ) {
+		$story = 'story' === $tile->kind;
+		$max   = $story ? self::MAX_SCREENS : self::MAX_SLIDES;
+		if ( count( FC_DB::slides_of( (int) $tile->id ) ) < $max ) {
+			return null;
+		}
+		return new WP_Error(
+			'fc_too_many',
+			$story ? 'Cette séquence a déjà ' . $max . ' écrans : créez une autre story pour la suite.' : 'Ce post a déjà ' . $max . ' visuels, le maximum d’un carrousel Instagram.',
+			array( 'status' => 400 )
+		);
+	}
+
 	public static function clean_format( $v ) {
 		return in_array( $v, array( 'carousel', 'single', 'reel' ), true ) ? $v : null;
 	}
@@ -166,7 +186,7 @@ class FC_REST {
 			$f['subject'] = self::clean_subject( $p['subject'] );
 		}
 		if ( array_key_exists( 'kind', $p ) ) {
-			$f['kind'] = 'client' === $p['kind'] ? 'client' : 'feed';
+			$f['kind'] = self::clean_kind( $p['kind'] );
 		}
 		if ( array_key_exists( 'format', $p ) ) {
 			$f['fmt'] = self::clean_format( $p['format'] );
@@ -211,7 +231,7 @@ class FC_REST {
 				'pos'     => self::clean_pos( $p['pos'] ?? 0 ),
 				'pdate'   => self::clean_date( $p['date'] ?? '' ) ?: gmdate( 'Y-m-d' ),
 				'subject' => self::clean_subject( $p['subject'] ?? '' ) ?: 'Nouvelle publication',
-				'kind'    => ( $p['kind'] ?? '' ) === 'client' ? 'client' : 'feed',
+				'kind'    => self::clean_kind( $p['kind'] ?? '' ),
 			)
 		);
 		return array(
@@ -435,8 +455,9 @@ class FC_REST {
 			if ( file_exists( $part ) ) {
 				wp_delete_file( $part );
 			}
-			if ( ! $replace && count( FC_DB::slides_of( $tile_id ) ) >= self::MAX_SLIDES ) {
-				return new WP_Error( 'fc_too_many', 'Ce post a déjà ' . self::MAX_SLIDES . ' visuels, le maximum d’un carrousel Instagram.', array( 'status' => 400 ) );
+			$full = $replace ? null : self::full( $c['tile'] );
+			if ( $full ) {
+				return $full;
 			}
 			// Ses envois interrompus (rien reçu depuis 10 min) ne comptent plus : seuls les envois vivants sont limités.
 			$mine = array_filter( (array) glob( $dir . '/' . $uid . '-*.part' ) );
@@ -521,9 +542,10 @@ class FC_REST {
 				'webp' => 'image/webp',
 			);
 		}
-		if ( ! $replace && count( FC_DB::slides_of( $tile_id ) ) >= self::MAX_SLIDES ) {
+		$full = $replace ? null : self::full( $c['tile'] );
+		if ( $full ) {
 			wp_delete_file( $part );
-			return new WP_Error( 'fc_too_many', 'Ce post a déjà ' . self::MAX_SLIDES . ' visuels, le maximum d’un carrousel Instagram.', array( 'status' => 400 ) );
+			return $full;
 		}
 		$att = self::sideload( $part, 'feed-' . strtolower( wp_generate_password( 20, false, false ) ) . '.' . $ext, $mimes, $title, $tile_id, $c['feed']->id );
 		if ( is_wp_error( $att ) ) {
@@ -565,6 +587,7 @@ class FC_REST {
 			'upload',
 			array(
 				'tile'    => $tile_id,
+				'kind'    => $c['tile']->kind,
 				'subject' => $c['tile']->subject,
 				'date'    => $c['tile']->pdate,
 			)
@@ -684,6 +707,7 @@ class FC_REST {
 			'review',
 			array(
 				'tile'      => (int) $c['tile']->id,
+				'kind'      => $c['tile']->kind,
 				'subject'   => $c['tile']->subject,
 				'date'      => $c['tile']->pdate,
 				'validated' => (bool) $fields['validated'],
@@ -728,6 +752,7 @@ class FC_REST {
 			array(
 				'comment' => $id,
 				'tile'    => (int) $c['tile']->id,
+				'kind'    => $c['tile']->kind,
 				'subject' => $c['tile']->subject,
 				'date'    => $c['tile']->pdate,
 				'remark'  => $body,
@@ -817,8 +842,9 @@ class FC_REST {
 		if ( ! preg_match( '/^\d{4}-\d{2}$/', $month ) ) {
 			return new WP_Error( 'fc_bad_month', 'Mois invalide.', array( 'status' => 400 ) );
 		}
+		// Les posts du mois s'en vont ; ses stories restent (elles ont leur propre onglet).
 		$tiles = $wpdb->get_results(
-			$wpdb->prepare( 'SELECT id, media_id FROM ' . FC_DB::t( 'tiles' ) . ' WHERE feed_id = %d AND pdate LIKE %s', $c['feed']->id, $wpdb->esc_like( $month . '-' ) . '%' )
+			$wpdb->prepare( 'SELECT id, media_id FROM ' . FC_DB::t( 'tiles' ) . " WHERE feed_id = %d AND kind <> 'story' AND pdate LIKE %s", $c['feed']->id, $wpdb->esc_like( $month . '-' ) . '%' )
 		);
 		foreach ( $tiles as $t ) {
 			FC_DB::delete_tile( (int) $t->id, (int) $t->media_id );
@@ -856,7 +882,7 @@ class FC_REST {
 				'pos'     => self::clean_pos( $t['pos'] ?? 0 ),
 				'pdate'   => self::clean_date( $t['date'] ?? '' ) ?: '',
 				'subject' => self::clean_subject( $t['subject'] ?? '' ) ?: 'Publication',
-				'kind'    => ( $t['kind'] ?? '' ) === 'client' ? 'client' : 'feed',
+				'kind'    => self::clean_kind( $t['kind'] ?? '' ),
 				'fmt'     => $format,
 				'folder'  => self::clean_folder( $t['folder'] ?? '' ),
 			)
@@ -938,11 +964,11 @@ class FC_REST {
 		$p    = self::params( $req );
 		$rows = is_array( $p['rows'] ?? null ) ? array_slice( $p['rows'], 0, 1000 ) : array();
 
-		$existing = $wpdb->get_results( $wpdb->prepare( 'SELECT pos, pdate, subject FROM ' . FC_DB::t( 'tiles' ) . ' WHERE feed_id = %d ORDER BY pos ASC', $c['feed']->id ) );
+		$existing = $wpdb->get_results( $wpdb->prepare( 'SELECT pos, pdate, subject, kind FROM ' . FC_DB::t( 'tiles' ) . ' WHERE feed_id = %d ORDER BY pos ASC', $c['feed']->id ) );
 		$seen     = array();
 		$by_month = array();
 		foreach ( $existing as $e ) {
-			$seen[ $e->pdate . '|' . mb_strtolower( trim( $e->subject ) ) ] = true;
+			$seen[ ( 'story' === $e->kind ? 'story|' : '' ) . $e->pdate . '|' . mb_strtolower( trim( $e->subject ) ) ] = true;
 			$by_month[ substr( $e->pdate, 0, 7 ) ][]                      = array(
 				'pos'  => (float) $e->pos,
 				'date' => $e->pdate,
@@ -959,7 +985,9 @@ class FC_REST {
 				$skipped++;
 				continue;
 			}
-			$key = $d . '|' . mb_strtolower( $s );
+			// « Story » dans la colonne Format : la ligne devient une séquence de stories.
+			$kind = 'story' === ( $r['format'] ?? '' ) ? 'story' : self::clean_kind( $r['kind'] ?? '' );
+			$key  = ( 'story' === $kind ? 'story|' : '' ) . $d . '|' . mb_strtolower( $s );
 			if ( isset( $seen[ $key ] ) ) {
 				$dupes++;
 				continue;
@@ -968,9 +996,9 @@ class FC_REST {
 			$clean[]      = array(
 				'pdate'   => $d,
 				'subject' => $s,
-				'fmt'     => self::clean_format( $r['format'] ?? null ),
+				'fmt'     => 'story' === $kind ? null : self::clean_format( $r['format'] ?? null ),
 				'folder'  => self::clean_folder( $r['folder'] ?? '' ),
-				'kind'    => ( $r['kind'] ?? '' ) === 'client' ? 'client' : 'feed',
+				'kind'    => $kind,
 			);
 		}
 

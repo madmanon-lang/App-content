@@ -2,15 +2,16 @@
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.3.2
+Stable tag: 2.4.0
 License: GPLv2 or later
 
-Espace client clair et épuré : questionnaire de démarrage, stratégie, calendrier, feed Instagram à valider et statistiques.
+Espace client clair et épuré : questionnaire de démarrage, stratégie, calendrier, feed Instagram et stories à valider, statistiques.
 
 == Description ==
 
-* Un espace par client, qui ne voit que le sien. Deux types d'espace : « Maison d'édition » (Feed à valider, Calendrier) ou « Client local » (Questionnaire, Stratégie, Calendrier, Feed à valider, Statistiques). Les onglets s'ajustent client par client.
+* Un espace par client, qui ne voit que le sien. Deux types d'espace : « Maison d'édition » (Feed à valider, Stories, Calendrier) ou « Client local » (Questionnaire, Stratégie, Calendrier, Feed à valider, Stories, Statistiques). Les onglets s'ajustent client par client.
 * Feed à valider : grille façon profil Instagram, validation en un clic, glisser-déposer. La fiche se ferme quand on clique sur « Enregistrer ».
+* Stories : une carte 9:16 par séquence (les écrans d'une journée). Le client la regarde en entier comme sur Instagram, puis la valide d'un coup ou demande des modifications. Les stories figurent aussi dans « À valider », le calendrier et l'e-mail récapitulatif, avec une étiquette « Story ».
 * Commentaires sous chaque post, écrits par l'agence comme par le client, chacun signé de son nom et d'un badge.
 * Carrousels et vidéos : chaque post contient ses images (carrousel) ou sa vidéo, visibles directement dans sa fiche. Vidéos jusqu'à 300 Mo, envoyées en plusieurs morceaux.
 * Import Excel ou CSV des posts (modèle fourni), sans doublons à la réimportation.
@@ -37,6 +38,15 @@ Espace client clair et épuré : questionnaire de démarrage, stratégie, calend
 * Les polices Inter Tight, Instrument Serif et JetBrains Mono sont sous licence SIL Open Font License (voir assets/fonts).
 
 == Changelog ==
+
+= 2.4.0 =
+* Stories : nouvel onglet, une carte 9:16 par séquence, rangée par mois. L'agence ajoute les écrans (images ou vidéos, 30 au plus) comme pour un carrousel.
+* Lecteur de stories façon Instagram : barres de progression, 5 s par image, vidéo jusqu'à sa fin, toucher à droite ou à gauche, appui long pour la pause, son activable.
+* Validation par séquence : à la fin, « Valider la story » ou « Demander des modifications » (le curseur va dans le commentaire).
+* Les stories figurent dans la liste « À valider » du feed et dans le calendrier, avec une étiquette « Story ». L'e-mail récapitulatif les signale aussi (« dont 1 story »).
+* Import Excel : « Story » dans la colonne Format crée une story. Le modèle Excel est mis à jour.
+* L'onglet Stories reste caché au client tant qu'aucune story n'existe. À la mise à jour, il s'ajoute aux espaces dont les onglets avaient été choisis à la main.
+* « Supprimer un mois » dans le feed n'efface plus que les posts : les stories du mois restent.
 
 = 2.3.2 =
 * Visionneuse en grand pour tous les visuels : un clic sur une image seule, une slide de carrousel ou une vidéo l'ouvre en grand. On y fait défiler le carrousel (flèches, clavier, doigt), avec « Slide 2 / 5 » en haut à gauche. Une vidéo se lance quand sa slide s'affiche et s'arrête quand on la quitte.
