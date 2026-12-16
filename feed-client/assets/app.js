@@ -82,6 +82,8 @@ const todoList=()=>posts().filter(t=>stateOf(t)==="todo").sort((a,b)=>String(a.d
 const storyTodo=()=>stories().filter(t=>stateOf(t)==="todo");
 // Le panneau « À valider » réunit les posts et les stories (marquées « Story »), par date.
 const todoAll=()=>[...todoList(),...storyTodo()].sort((a,b)=>String(a.date).localeCompare(String(b.date))||(isStory(a)-isStory(b)));
+// Le panneau « À modifier » : posts et stories où le client a demandé des modifications, par date.
+const fixAll=()=>[...posts(),...stories()].filter(t=>stateOf(t)==="fix").sort((a,b)=>String(a.date).localeCompare(String(b.date))||(isStory(a)-isStory(b)));
 // Commentaires : une discussion par post. L'agence et le client y écrivent, chacun signé de son nom.
 const ME_ROLE=canManage?"agency":"client", AGENCY=BOOT.agency||"Agence";
 const commentsOf=id=>Array.isArray(comments[id])?comments[id]:[];
@@ -279,16 +281,34 @@ function imgTag(m,i,cls){
   const srcset=m.thumb&&m.thumb!==m.full?` srcset="${esc(m.thumb)} ${m.tw||640}w, ${esc(m.full)} ${m.w||1440}w" sizes="(max-width: 967px) 33vw, 311px"`:"";
   return `<img alt="" src="${esc(m.thumb||m.full)}"${srcset} loading="${i<9?"eager":"lazy"}" decoding="async">`;
 }
+// Une ligne des panneaux « À valider » et « À modifier ». « note » : dernier message du client, en italique.
+function todoItem(t,note){
+  const sto=isStory(t), n=slidesOf(t).length;
+  const sub=sto?n+" écran"+(n>1?"s":""):FMT[formatOf(t)]||"";
+  const img=thumbUrl(t.media);
+  return `<li><button class="todo-item${sto?" story":""}" type="button" data-id="${t.id}">${img?`<img alt="" src="${esc(img)}" loading="lazy" decoding="async">`:'<span class="noimg"></span>'}<span class="tx">${sto?'<span class="ttag">Story</span>':""}<b>${esc(t.subject)}</b><span>${esc(longLabel(t.date))}${sub?" · "+sub:""}</span>${note?`<q class="fnote">${esc(note)}</q>`:""}</span></button></li>`;
+}
+// Ce que le client a écrit en dernier sur ce post : c'est en général sa demande de modification.
+function lastClientNote(t){
+  const c=commentsOf(t.id).filter(x=>x.role==="client"&&!x.pending).pop();
+  return c?String(c.body||"").replace(/\s+/g," ").trim():"";
+}
+function wireTodo(list){
+  list.querySelectorAll(".todo-item").forEach(b=>b.onclick=()=>{const t=tiles.find(x=>x.id===b.dataset.id);if(t&&isStory(t))openStoryCard(t.id);else openSheet(b.dataset.id);});
+}
 function renderTodo(){
   const list=todoAll();
   $("todoCount").textContent=list.length;
-  $("todoList").innerHTML=list.length?list.map(t=>{
-    const sto=isStory(t), n=slidesOf(t).length;
-    const sub=sto?n+" écran"+(n>1?"s":""):FMT[formatOf(t)]||"";
-    return `<li><button class="todo-item${sto?" story":""}" type="button" data-id="${t.id}"><img alt="" src="${esc(thumbUrl(t.media))}" loading="lazy" decoding="async"><span class="tx">${sto?'<span class="ttag">Story</span>':""}<b>${esc(t.subject)}</b><span>${esc(longLabel(t.date))}${sub?" · "+sub:""}</span></span></button></li>`;
-  }).join("")
+  $("todoList").innerHTML=list.length?list.map(t=>todoItem(t)).join("")
     :'<li class="todo-empty">Rien à valider pour l\'instant.</li>';
-  $("todoList").querySelectorAll(".todo-item").forEach(b=>b.onclick=()=>{const t=tiles.find(x=>x.id===b.dataset.id);if(t&&isStory(t))openStoryCard(t.id);else openSheet(b.dataset.id);});
+  wireTodo($("todoList"));
+  // « À modifier » n'apparaît que s'il y a des demandes de modification en cours.
+  const fix=fixAll(), fp=$("fixPanel");
+  if(!fp)return;
+  fp.hidden=!fix.length;
+  $("fixCount").textContent=fix.length;
+  $("fixList").innerHTML=fix.map(t=>todoItem(t,lastClientNote(t))).join("");
+  wireTodo($("fixList"));
 }
 function counts(){
   const all=[...posts(),...stories()], n=s=>all.filter(t=>stateOf(t)===s).length;

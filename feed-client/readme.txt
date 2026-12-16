@@ -2,7 +2,7 @@
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.5.0
+Stable tag: 2.5.1
 License: GPLv2 or later
 
 Espace client clair et épuré : questionnaire de démarrage, stratégie, calendrier, feed Instagram et stories à valider, programmation dans Metricool, statistiques.
@@ -40,6 +40,9 @@ Espace client clair et épuré : questionnaire de démarrage, stratégie, calend
 * Les polices Inter Tight, Instrument Serif et JetBrains Mono sont sous licence SIL Open Font License (voir assets/fonts).
 
 == Changelog ==
+
+= 2.5.1 =
+* Feed : encart « À modifier » sous « À valider », affiché dès qu'il y a des demandes de modification. Chaque ligne (post ou story) montre la date, le format et le dernier message du client ; un clic ouvre la fiche.
 
 = 2.5.0 =
 * Metricool : bouton « Programmer » dans la fiche des posts et stories validés, réservé à l'agence. Le post part sur la marque Metricool de l'espace, au jour prévu, à l'heure choisie (heure par défaut réglable par espace), éventuellement en brouillon.

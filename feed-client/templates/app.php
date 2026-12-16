@@ -85,6 +85,7 @@ $has_story = in_array( 'story', wp_list_pluck( $boot['state']['tiles'], 'kind' )
   </div>
   <p class="hint" id="viewerhint" hidden></p>
   <section class="todo-panel" id="todoPanel" aria-labelledby="todoTitle"><h3 id="todoTitle">À valider <span class="n" id="todoCount">0</span></h3><ul class="todo-list" id="todoList"></ul></section>
+  <section class="todo-panel fix-panel" id="fixPanel" aria-labelledby="fixTitle" hidden><h3 id="fixTitle">À modifier <span class="n" id="fixCount">0</span></h3><ul class="todo-list" id="fixList"></ul></section>
   <div class="legend"><span><i></i><b class="clabel" style="font-weight:inherit"></b></span><span>▶ Reel</span><span class="k-todo">À valider</span><span class="k-ok">Validé</span><span class="k-fix">À modifier</span><span>Plus récent en haut à gauche</span></div>
   <div class="grid" id="grid"></div>
 </div></section>
