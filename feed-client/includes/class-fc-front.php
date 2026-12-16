@@ -208,6 +208,7 @@ class FC_Front {
 				'name' => get_bloginfo( 'name' ),
 				'url'  => home_url( '/' ),
 			) : null,
+			'mc'       => FC_Metricool::boot( $feed_id ), // agence uniquement (null pour un client)
 			'state'    => FC_DB::state( $c['feed'] ),
 		);
 

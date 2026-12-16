@@ -450,7 +450,7 @@ details.panel[open] summary::before{content:"− "}
   .tipdrag{display:none}
   .grid{gap:3px;border-radius:14px}
   .date{padding:16px 6px 5px;font-size:10px}.date b{font-size:11px}.date small{display:none}
-  .ico{width:16px;height:16px}.folder-ico{width:18px;height:15px}.tag-note,.ctag{font-size:8px;padding:2px 5px}.tag-note svg{width:9px;height:9px}
+  .ico{width:16px;height:16px}.folder-ico{width:18px;height:15px}.tag-note,.ctag,.tag-mc{font-size:8px;padding:2px 5px}.tag-note svg,.tag-mc svg{width:9px;height:9px}
   .cmt{margin-right:14px}.cmt.own{margin-left:14px}
   .ph{padding:8px 6px 30px}.kicker{display:none}
   .stamp{padding:6px 9px;gap:5px;font-size:8.5px}
@@ -542,6 +542,27 @@ details.panel[open] summary::before{content:"− "}
   .st-head{right:54px}
   dialog.vbox:has(.vbox-in.story) .close{top:24px;right:18px;background:transparent;color:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
 }
+
+/* Légende et programmation Metricool (la programmation n'est visible que de l'agence) */
+.capn{float:right;font:11px/1.2 var(--mono);letter-spacing:0;text-transform:none;color:var(--faint)}
+textarea.cap{min-height:130px}
+.captext{margin:6px 0 0;white-space:pre-line;overflow-wrap:anywhere;font-size:15px;line-height:1.5;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.box.mc{border-color:var(--line2)}
+.mcok{margin:0;font-size:14.5px}
+.mcwarn{margin:0;font-size:13.5px;color:var(--fix-ink);background:#FBEDE5;border-radius:10px;padding:9px 12px}
+.mcrow{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.mct{display:inline-flex;gap:8px;align-items:center;font:11px/1 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+input[type=time]{font:15px/1.2 var(--sans);padding:8px 10px;border:1px solid var(--line2);border-radius:10px;background:var(--paper);color:var(--ink);letter-spacing:0;text-transform:none}
+.box.mc .spin{display:inline-block;vertical-align:-2px;margin-right:6px}
+.tag-mc{display:inline-flex;align-items:center;gap:3px;font:600 10.5px/1 var(--mono);padding:4px 7px;background:var(--ink);color:var(--bg);border-radius:999px;box-shadow:0 1px 4px rgba(0,0,0,.22);white-space:nowrap}
+.tag-mc svg{width:11px;height:11px}
+.tag-mc.bad{background:var(--fix);color:var(--fix-ink)}
+.snote{display:flex;gap:5px}
+.chip.mc .tx small{color:var(--ink)}
+.mcpanel{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border:1px solid var(--ink);border-radius:var(--r);background:var(--paper);margin:0 0 18px;font-size:14px}
+.mclist{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
+.mclist li{font-size:12.5px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:5px 10px}
+.mclist .sb{display:inline-block;background:var(--ink);color:var(--bg);border-radius:999px;padding:2px 5px;margin-right:5px;font:8.5px/1.2 var(--mono);text-transform:uppercase;vertical-align:1px}
 
 @media (prefers-reduced-motion:reduce){
   .spin,.stamp.todo i{animation:none}.tile.flash{animation:none}

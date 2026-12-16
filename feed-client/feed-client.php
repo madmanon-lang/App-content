@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       Espace client M.AD
- * Description:       Espace client sur votre site : questionnaire de démarrage, stratégie, calendrier, feed Instagram et stories à valider, statistiques. Shortcode : [feed_client].
- * Version:           2.4.0
+ * Description:       Espace client sur votre site : questionnaire de démarrage, stratégie, calendrier, feed Instagram et stories à valider, programmation dans Metricool, statistiques. Shortcode : [feed_client].
+ * Version:           2.5.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * License:           GPL-2.0-or-later
@@ -11,14 +11,15 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'FC_VERSION', '2.4.0' );
-define( 'FC_DB_VERSION', '5' );
+define( 'FC_VERSION', '2.5.0' );
+define( 'FC_DB_VERSION', '6' );
 define( 'FC_FILE', __FILE__ );
 define( 'FC_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FC_URL', plugin_dir_url( __FILE__ ) );
 
 require_once FC_DIR . 'includes/class-fc-db.php';
 require_once FC_DIR . 'includes/class-fc-notify.php';
+require_once FC_DIR . 'includes/class-fc-metricool.php';
 require_once FC_DIR . 'includes/class-fc-rest.php';
 require_once FC_DIR . 'includes/class-fc-front.php';
 require_once FC_DIR . 'includes/class-fc-admin.php';

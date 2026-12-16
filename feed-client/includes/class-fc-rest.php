@@ -49,6 +49,8 @@ class FC_REST {
 		$r( '/tiles/(?P<tile>\d+)/slides/order', 'POST', 'order_slides' );
 		$r( '/slides/(?P<slide>\d+)/delete', 'POST', 'delete_slide' );
 		$r( '/tiles/(?P<tile>\d+)/review', 'POST', 'save_review' );
+		$r( '/tiles/(?P<tile>\d+)/schedule', 'POST', 'schedule_tile' );
+		$r( '/tiles/(?P<tile>\d+)/unschedule', 'POST', 'unschedule_tile' );
 		$r( '/tiles/(?P<tile>\d+)/comments', 'POST', 'add_comment' );
 		$r( '/comments/(?P<comment>\d+)/delete', 'POST', 'delete_comment' );
 	}
@@ -119,6 +121,12 @@ class FC_REST {
 		$v = wp_check_invalid_utf8( str_replace( array( "\r\n", "\r" ), "\n", (string) $v ) );
 		$v = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $v );
 		return trim( preg_replace( "/\n{3,}/", "\n\n", $v ) );
+	}
+
+	/** Légende Instagram : texte libre (échappé à l'affichage), 2 200 caractères au plus. */
+	public static function clean_caption( $v ) {
+		$v = mb_substr( self::plain_text( $v ), 0, FC_Metricool::MAX_TEXT );
+		return '' === $v ? null : $v;
 	}
 
 	public static function clean_folder( $v ) {
@@ -193,6 +201,9 @@ class FC_REST {
 		}
 		if ( array_key_exists( 'folder', $p ) ) {
 			$f['folder'] = self::clean_folder( $p['folder'] );
+		}
+		if ( array_key_exists( 'caption', $p ) ) {
+			$f['caption'] = self::clean_caption( $p['caption'] );
 		}
 		return $f;
 	}
@@ -271,8 +282,53 @@ class FC_REST {
 		if ( ! $c['manage'] ) {
 			return self::deny();
 		}
-		FC_DB::delete_tile( (int) $c['tile']->id, (int) $c['tile']->media_id );
-		return array( 'version' => FC_DB::bump( $c['feed']->id ) );
+		$err = FC_DB::delete_tile( (int) $c['tile']->id, (int) $c['tile']->media_id );
+		$out = array( 'version' => FC_DB::bump( $c['feed']->id ) );
+		if ( $err ) {
+			$out['warn'] = 'Supprimé ici, mais pas dans Metricool (' . $err->get_error_message() . ') : retire-le aussi de ton planning Metricool.';
+		}
+		return $out;
+	}
+
+	/* ---------- Metricool (agence uniquement) ---------- */
+
+	public static function schedule_tile( WP_REST_Request $req ) {
+		$c = self::tile_ctx( $req['tile'] );
+		if ( is_wp_error( $c ) ) {
+			return $c;
+		}
+		if ( ! $c['manage'] ) {
+			return self::deny();
+		}
+		$p       = self::params( $req );
+		$res     = FC_Metricool::schedule( $c['tile'], (string) ( $p['time'] ?? '' ), ! empty( $p['draft'] ) );
+		$version = FC_DB::bump( $c['feed']->id ); // même en cas d'erreur : une reprogrammation a pu retirer l'ancienne version.
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		return array(
+			'tile'    => FC_DB::tile_js( FC_DB::tile( (int) $c['tile']->id ) ),
+			'warn'    => $res['warn'],
+			'version' => $version,
+		);
+	}
+
+	public static function unschedule_tile( WP_REST_Request $req ) {
+		$c = self::tile_ctx( $req['tile'] );
+		if ( is_wp_error( $c ) ) {
+			return $c;
+		}
+		if ( ! $c['manage'] ) {
+			return self::deny();
+		}
+		$res = FC_Metricool::cancel( $c['tile'] );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		return array(
+			'tile'    => FC_DB::tile_js( FC_DB::tile( (int) $c['tile']->id ) ),
+			'version' => FC_DB::bump( $c['feed']->id ),
+		);
 	}
 
 	/* ---------- visuels ---------- */
@@ -712,6 +768,8 @@ class FC_REST {
 				'date'      => $c['tile']->pdate,
 				'validated' => (bool) $fields['validated'],
 				'changes'   => (bool) $fields['changes'],
+				// Déjà programmé dans Metricool alors que le client revient sur sa validation : l'e-mail le signale.
+				'sched'     => ! $fields['validated'] && null !== FC_Metricool::sched_of( $c['tile'] ),
 			)
 		);
 		return array(
@@ -846,16 +904,23 @@ class FC_REST {
 		$tiles = $wpdb->get_results(
 			$wpdb->prepare( 'SELECT id, media_id FROM ' . FC_DB::t( 'tiles' ) . " WHERE feed_id = %d AND kind <> 'story' AND pdate LIKE %s", $c['feed']->id, $wpdb->esc_like( $month . '-' ) . '%' )
 		);
+		$left = 0;
 		foreach ( $tiles as $t ) {
-			FC_DB::delete_tile( (int) $t->id, (int) $t->media_id );
+			if ( FC_DB::delete_tile( (int) $t->id, (int) $t->media_id ) ) {
+				$left++;
+			}
 		}
 		$s           = $c['feed']->settings;
 		$s['months'] = array_values( array_diff( (array) $s['months'], array( $month ) ) );
 		FC_DB::update_feed( $c['feed']->id, array( 'settings' => $s ) );
-		return array(
+		$out = array(
 			'deleted' => count( $tiles ),
 			'version' => FC_DB::bump( $c['feed']->id ),
 		);
+		if ( $left ) {
+			$out['warn'] = $left . ' post' . ( $left > 1 ? 's programmés' : ' programmé' ) . ' dans Metricool n’' . ( $left > 1 ? 'ont' : 'a' ) . ' pas pu y être retiré' . ( $left > 1 ? 's' : '' ) . ' : vérifie ton planning Metricool.';
+		}
+		return $out;
 	}
 
 	/* ---------- import depuis l'export de l'artefact Claude ---------- */
@@ -999,6 +1064,7 @@ class FC_REST {
 				'fmt'     => 'story' === $kind ? null : self::clean_format( $r['format'] ?? null ),
 				'folder'  => self::clean_folder( $r['folder'] ?? '' ),
 				'kind'    => $kind,
+				'caption' => 'story' === $kind ? null : self::clean_caption( $r['caption'] ?? '' ),
 			);
 		}
 

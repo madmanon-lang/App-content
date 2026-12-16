@@ -164,6 +164,7 @@ class FC_Notify {
 			$tag = 'story' === ( $e['kind'] ?? '' ) ? '<span style="display:inline-block;font:10px/1 Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.06em;background:#141414;color:#F5F3EC;border-radius:999px;padding:4px 8px;margin-right:7px;vertical-align:1px">Story</span>' : '';
 			$li .= '<li style="padding:9px 0;border-top:1px solid #ebe8e0">' . $tag . '<strong>' . esc_html( $e['subject'] ?? '' ) . '</strong>'
 				. ( $d ? ' <span style="color:#5E5B54">· ' . esc_html( $d ) . '</span>' : '' )
+				. ( ! empty( $e['sched'] ) ? '<br><span style="color:#B4462A">Déjà programmé dans Metricool : pense à le modifier ou à l’annuler.</span>' : '' )
 				. ( '' !== $txt ? '<br><em style="white-space:pre-line">« ' . esc_html( $txt ) . ' »</em>' : '' ) . '</li>';
 		}
 		return '<h3 style="font:700 16px/1.2 Arial,Helvetica,sans-serif;letter-spacing:-.02em;margin:24px 0 8px;color:#141414"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' . esc_attr( $color ) . ';margin-right:8px;border:1px solid rgba(20,20,20,.25)"></span>' . esc_html( $title ) . '</h3><ul style="list-style:none;margin:0;padding:0">' . $li . '</ul>';

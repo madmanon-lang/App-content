@@ -83,6 +83,8 @@ class FC_DB {
   media_id bigint(20) unsigned NULL,
   media_type varchar(10) NULL,
   media_name varchar(255) NULL,
+  caption text NULL,
+  sched text NULL,
   PRIMARY KEY  (id),
   KEY feed_id (feed_id)
 ) $c;",
@@ -488,8 +490,15 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 		}
 	}
 
+	/**
+	 * Supprime un post, ses visuels, sa validation et ses commentaires.
+	 * S'il était programmé dans Metricool et pas encore publié, il y est retiré aussi.
+	 * Renvoie l'erreur de Metricool si ce retrait a échoué (le post est supprimé quand même).
+	 */
 	public static function delete_tile( $id, $media_id = 0 ) {
 		global $wpdb;
+		$row  = self::tile( $id );
+		$gone = $row ? FC_Metricool::cancel( $row ) : null;
 		foreach ( self::slides_of( $id ) as $s ) {
 			self::delete_slide( $s );
 		}
@@ -499,6 +508,7 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 		if ( $media_id ) {
 			self::delete_media( $media_id ); // sans effet si le fichier a déjà été supprimé avec les visuels
 		}
+		return is_wp_error( $gone ) ? $gone : null;
 	}
 
 	/* ---------- commentaires : une discussion par post, entre l'agence et le client ---------- */
@@ -680,6 +690,11 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 		$wpdb->replace( self::t( 'reviews' ), $fields );
 	}
 
+	public static function review( $tile_id ) {
+		global $wpdb;
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'reviews' ) . ' WHERE tile_id = %d', $tile_id ) );
+	}
+
 	/* ---------- export vers la page ---------- */
 
 	/** Tout l'espace en quelques requêtes, au format attendu par la page. */
@@ -741,7 +756,7 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 			$slides = self::slides_of( (int) $row->id );
 		}
 		$list = array_values( array_filter( array_map( array( __CLASS__, 'slide_js' ), $slides ) ) );
-		return array(
+		$out  = array(
 			'id'      => (string) $row->id,
 			'pos'     => (float) $row->pos,
 			'date'    => (string) $row->pdate,
@@ -751,7 +766,13 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 			'folder'  => $row->folder ? (string) $row->folder : null,
 			'media'   => $list ? $list[0] : null, // couverture : le premier visuel
 			'slides'  => $list,
+			'caption' => (string) ( $row->caption ?? '' ),
 		);
+		// La programmation Metricool n'est envoyée qu'à l'agence.
+		if ( current_user_can( 'fc_manage' ) ) {
+			$out['sched'] = FC_Metricool::sched_js( $row, $slides );
+		}
+		return $out;
 	}
 
 	/** Un visuel : l'image (ou l'image de couverture d'une vidéo) et, pour une vidéo, l'adresse du fichier. */

@@ -2,16 +2,17 @@
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.4.0
+Stable tag: 2.5.0
 License: GPLv2 or later
 
-Espace client clair et épuré : questionnaire de démarrage, stratégie, calendrier, feed Instagram et stories à valider, statistiques.
+Espace client clair et épuré : questionnaire de démarrage, stratégie, calendrier, feed Instagram et stories à valider, programmation dans Metricool, statistiques.
 
 == Description ==
 
 * Un espace par client, qui ne voit que le sien. Deux types d'espace : « Maison d'édition » (Feed à valider, Stories, Calendrier) ou « Client local » (Questionnaire, Stratégie, Calendrier, Feed à valider, Stories, Statistiques). Les onglets s'ajustent client par client.
 * Feed à valider : grille façon profil Instagram, validation en un clic, glisser-déposer. La fiche se ferme quand on clique sur « Enregistrer ».
 * Stories : une carte 9:16 par séquence (les écrans d'une journée). Le client la regarde en entier comme sur Instagram, puis la valide d'un coup ou demande des modifications. Les stories figurent aussi dans « À valider », le calendrier et l'e-mail récapitulatif, avec une étiquette « Story ».
+* Programmation dans Metricool (agence uniquement) : bouton « Programmer » sur les posts et stories validés, sur la marque Metricool de chaque espace, avec légende, heure, brouillon, reprogrammation et annulation. « Programmer les validés » envoie tout le mois d'un coup.
 * Commentaires sous chaque post, écrits par l'agence comme par le client, chacun signé de son nom et d'un badge.
 * Carrousels et vidéos : chaque post contient ses images (carrousel) ou sa vidéo, visibles directement dans sa fiche. Vidéos jusqu'à 300 Mo, envoyées en plusieurs morceaux.
 * Import Excel ou CSV des posts (modèle fourni), sans doublons à la réimportation.
@@ -34,10 +35,19 @@ Espace client clair et épuré : questionnaire de démarrage, stratégie, calend
 
 * Les visuels et les PDF sont rangés dans la médiathèque sous un nom aléatoire, en privé : ils n'apparaissent pas dans l'API publique des médias.
 * Supprimer l'extension ne supprime pas les données (tables wp_fc_*), pour éviter toute perte accidentelle.
+* Metricool : l'offre doit donner accès à l'API. Le jeton reste sur le site ; les clients ne voient ni le bouton ni la programmation.
 * Si les e-mails n'arrivent pas, installer une extension SMTP (par exemple WP Mail SMTP).
 * Les polices Inter Tight, Instrument Serif et JetBrains Mono sont sous licence SIL Open Font License (voir assets/fonts).
 
 == Changelog ==
+
+= 2.5.0 =
+* Metricool : bouton « Programmer » dans la fiche des posts et stories validés, réservé à l'agence. Le post part sur la marque Metricool de l'espace, au jour prévu, à l'heure choisie (heure par défaut réglable par espace), éventuellement en brouillon.
+* Carrousel : tous les visuels dans l'ordre ; vidéo seule : Reel ; story : un écran par story, à une minute d'écart.
+* Légende du post : écrite par l'agence dans la fiche, lue et validée par le client, envoyée à Metricool. Colonne « Légende » dans l'import Excel et le modèle.
+* Calendrier : « Programmer les validés » envoie d'un coup les posts et stories validés du mois.
+* Suivi : repère « programmé » (grille, stories, calendrier), alerte si la date, les visuels ou la légende changent après la programmation, ou si le client retire sa validation (aussi signalé dans l'e-mail). Reprogrammer, annuler, et retrait automatique de Metricool quand on supprime un post.
+* Réglages : identifiant et jeton API Metricool (jeton jamais réaffiché), marque et heure par défaut dans les réglages de chaque espace.
 
 = 2.4.0 =
 * Stories : nouvel onglet, une carte 9:16 par séquence, rangée par mois. L'agence ajoute les écrans (images ou vidéos, 30 au plus) comme pour un carrousel.

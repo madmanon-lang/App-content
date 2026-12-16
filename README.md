@@ -20,6 +20,16 @@ Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages
 - **Stratégie** : tu déposes un PDF, le client le lit dans la page ou le télécharge. Les versions précédentes restent accessibles.
 - **Statistiques** : tu saisis les chiffres du mois. Le client voit les chiffres clés, leur évolution par rapport au mois précédent, une courbe par indicateur et ton commentaire du mois.
 
+### Nouveautés de la version 2.5 : programmer dans Metricool
+
+- **Un bouton « Programmer »** dans la fiche des posts et des stories validés. Le post part dans Metricool, sur la marque du client, au jour prévu et à l'heure choisie. Ce bouton est réservé à ton compte : le client ne le voit pas, et ne voit pas non plus si un post est programmé.
+- **Chaque espace a sa marque Metricool**, choisie une fois dans ses réglages. Tu ne te trompes plus de compte.
+- **Une légende par post** : tu l'écris dans la fiche, le client la lit et la valide avec le visuel, et c'est ce texte qui part dans Metricool. Elle peut aussi venir de l'Excel (colonne « Légende »).
+- **Programmer tout le mois d'un coup** : dans le calendrier, « Programmer les validés » envoie tous les posts et stories validés du mois qui ne le sont pas encore.
+- **Rien ne se perd** : si tu changes la date, les visuels ou la légende après la programmation, ou si le client retire sa validation, la fiche le signale et propose de reprogrammer. Quand c'est le client qui revient sur sa validation, l'e-mail récapitulatif te le dit aussi. Supprimer un post programmé le retire aussi de Metricool.
+
+Le détail est plus bas, dans « Programmer dans Metricool ».
+
 ### Nouveautés de la version 2.4 : les stories
 
 - **Un onglet Stories** : une carte verticale par séquence (les écrans d'une journée), rangée par mois, avec son statut.
@@ -81,6 +91,34 @@ Une story, c'est la séquence d'une journée : tous ses écrans (images ou vidé
 - **Où les retrouver** : l'onglet Stories, la liste « À valider » du feed (étiquette « Story »), le calendrier (miniature ronde, étiquette « Story »), et l'e-mail récapitulatif.
 - Les stories n'entrent pas dans la grille du feed. « Supprimer un mois » dans le feed n'efface que les posts : les stories du mois restent.
 
+### Programmer dans Metricool
+
+**Avant de commencer** : ton offre Metricool doit donner accès à l'API. Dans Metricool, ouvre les paramètres de ton compte, rubrique API : tu y trouves ton **jeton** (token) et l'**identifiant de ton compte** (userId).
+
+1. Dans **Espace client → Réglages**, rubrique **Metricool**, colle l'identifiant et le jeton, puis enregistre. La ligne « Connecté ✓ » affiche tes marques Metricool. Le jeton reste sur ton site : il n'est jamais réaffiché ni envoyé aux clients.
+2. Dans les réglages de chaque espace, choisis sa **marque Metricool** dans la liste, et l'**heure de publication par défaut** (18 h si tu ne changes rien). Un espace sans marque n'affiche pas le bouton.
+3. Dans la fiche d'un post ou d'une story **validé**, le bloc **Programmation Metricool** propose l'heure (modifiable), une case **Brouillon** et le bouton **Programmer**. Le post part au jour prévu dans le calendrier, à l'heure de Paris.
+
+Ce qui part dans Metricool :
+
+- **Post simple** : l'image et la légende. **Carrousel** : tous les visuels, dans l'ordre (jusqu'à 20). **Vidéo seule** : un Reel.
+- **Story** : un écran = une story, à une minute d'écart pour garder l'ordre de la séquence, sans texte.
+- **Brouillon** coché : le post arrive dans Metricool en brouillon, pour que tu le finisses là-bas (premier commentaire, identifications, musique…).
+
+Après l'envoi :
+
+- La fiche affiche « ✓ Programmé le samedi 19 décembre à 18 h 30 sur Hachette Heroes », avec **Ouvrir Metricool ↗**, **Reprogrammer** (pour changer l'heure) et **Annuler la programmation** (le post est retiré de Metricool).
+- Dans la grille, les stories et le calendrier, un petit repère noir indique l'heure de publication. Il passe en orange s'il faut reprogrammer : date, visuels ou légende changés depuis, ou validation retirée par le client.
+- Dans le calendrier, **Programmer les validés (n)** envoie d'un coup tous les posts et stories validés du mois qui ne sont pas encore programmés, à l'heure que tu choisis.
+- Supprimer un post ou un mois retire aussi de Metricool ce qui n'est pas encore publié. Si Metricool refuse, un message te le dit : retire-le alors toi-même de ton planning.
+- Si Metricool refuse un post (légende trop longue, format refusé par Instagram…), son message s'affiche tel quel et rien n'est marqué comme programmé.
+
+À savoir :
+
+- Le bouton apparaît seulement pour un post validé, avec ses visuels, dont la date n'est pas passée. Un post « géré par le client » n'en a pas.
+- Metricool va chercher les visuels directement sur ton site : garde les fichiers jusqu'à la publication.
+- La première fois, programme un post test en **brouillon** et vérifie-le dans Metricool avant de programmer pour de vrai.
+
 ### Les commentaires
 
 - Chaque post a sa discussion. Le client écrit ce qu'il veut changer ou pose une question, tu réponds au même endroit.
@@ -94,10 +132,10 @@ Une story, c'est la séquence d'une journée : tous ses écrans (images ou vidé
 ### Importer les posts depuis Excel
 
 1. Télécharge le modèle avec le lien **Télécharger le modèle**, dans l'onglet Feed. Le fichier [`feed-client/assets/modele-import-posts.xlsx`](feed-client/assets/modele-import-posts.xlsx) est aussi dans le dépôt.
-2. Remplis une ligne par post. Seules la **date** et le **titre** sont obligatoires. Les colonnes **Format** (Carrousel, Reel, Post simple ou Story), **Lien (Drive)** et **Géré par le client** (oui/non) sont facultatives. Une ligne « Story » devient une story, rangée dans l'onglet Stories.
+2. Remplis une ligne par post. Seules la **date** et le **titre** sont obligatoires. Les colonnes **Format** (Carrousel, Reel, Post simple ou Story), **Lien (Drive)**, **Géré par le client** (oui/non) et **Légende** (le texte du post sur Instagram) sont facultatives. Une ligne « Story » devient une story, rangée dans l'onglet Stories.
 3. Dans l'onglet Feed, clique sur **Importer un Excel**. Un aperçu affiche les posts trouvés, puis tu confirmes l'import.
 
-Ton propre fichier fonctionne aussi. L'outil reconnaît les colonnes « Date », « Titre », « Sujet », « Post », « Format », « Type », « Lien », « Drive »… même si les en-têtes ne sont pas sur la première ligne. Les dates peuvent être de vraies dates Excel, ou du texte comme `12/01/2027` ou `15 janvier`. Les fichiers CSV exportés d'Excel (séparés par des points-virgules) fonctionnent aussi.
+Ton propre fichier fonctionne aussi. L'outil reconnaît les colonnes « Date », « Titre », « Sujet », « Post », « Format », « Type », « Lien », « Drive », « Légende »… même si les en-têtes ne sont pas sur la première ligne. Les dates peuvent être de vraies dates Excel, ou du texte comme `12/01/2027` ou `15 janvier`. Les fichiers CSV exportés d'Excel (séparés par des points-virgules) fonctionnent aussi.
 
 Tu peux réimporter le même fichier après l'avoir complété : un post qui a la même date et le même titre qu'un post existant n'est pas recréé.
 
@@ -119,13 +157,14 @@ Plus tard, ces chiffres pourront être remplis automatiquement depuis Metricool.
 - Un seul e-mail récapitulatif par passage du client, envoyé 5 minutes après sa dernière action, et jamais plus de 30 minutes après la première. Il ne contient pas un e-mail par clic.
 - Il contient les posts validés, les modifications demandées, les commentaires du client, les visuels déposés et le questionnaire envoyé, avec un bouton vers l'espace du client. Un commentaire supprimé avant l'envoi n'y apparaît pas.
 - Les stories y sont marquées d'une étiquette « Story », et l'objet les compte à part : « Camille : 2 validés (dont 1 story), 1 à modifier ».
+- Si le client demande une modification sur un post déjà programmé dans Metricool, l'e-mail l'indique sous le post : « Déjà programmé dans Metricool : pense à le modifier ou à l'annuler ».
 - L'adresse de réception et l'activation se règlent dans **Espace client → Réglages**. Tes propres actions ne déclenchent pas d'e-mail.
 - Les e-mails partent via WordPress. Si tu ne les reçois pas ou s'ils arrivent dans les spams, installe une extension SMTP, par exemple « WP Mail SMTP », reliée à ton adresse e-mail OVH.
 - L'envoi passe par les tâches planifiées de WordPress, qui tournent quand quelqu'un visite le site. Tant que le client est sur son espace, c'est automatique. Si les tâches planifiées sont désactivées sur l'hébergement, l'e-mail part à la visite suivante.
 
 ### Pourquoi c'est rapide
 
-- La page « Espace client » s'affiche en plein écran, sans le thème ni les scripts des autres extensions. Elle pèse environ 12 Ko compressée, plus le script (38 Ko compressé, gardé en cache par le navigateur) et les visuels.
+- La page « Espace client » s'affiche en plein écran, sans le thème ni les scripts des autres extensions. Elle pèse environ 15 Ko compressée, plus le script (42 Ko compressé, gardé en cache par le navigateur) et les visuels.
 - Toutes les données de l'espace sont incluses dans la page : rien à attendre au premier affichage. Chaque onglet n'est dessiné qu'au moment où on l'ouvre.
 - Les images sont réduites dans le navigateur avant l'envoi (1440 px). La grille utilise des miniatures de 640 px qui ne se chargent qu'au défilement.
 - Dans un carrousel, les images se chargent au fur et à mesure qu'on le fait défiler. Une vidéo ne se télécharge qu'à l'ouverture de sa fenêtre de lecture, et le téléchargement s'arrête quand on la ferme : la fiche reste légère.
@@ -151,6 +190,8 @@ Plus tard, ces chiffres pourront être remplis automatiquement depuis Metricool.
 | Ajouter, remplacer, retirer ou réordonner les visuels d'un post ou les écrans d'une story, réordonner les posts | ✓ | ✓ si l'option est cochée |
 | Ajouter, supprimer ou dater un post ou une story, importer un Excel, supprimer un mois | ✓ | — |
 | Déposer la stratégie, saisir les statistiques | ✓ | — |
+| Écrire la légende d'un post | ✓ | — (il la lit et la valide avec le visuel) |
+| Programmer dans Metricool, voir ce qui est programmé | ✓ | — (ni bouton, ni repère) |
 | Voir l'espace d'un autre client | ✓ (menu en haut de l'espace) | — |
 | Accès à l'administration WordPress | ✓ | — (renvoyé vers son espace) |
 
@@ -186,6 +227,11 @@ L'extension a été auditée ligne par ligne, puis testée en conditions réelle
 - **Questionnaire** : seules les questions du formulaire sont enregistrées.
 - **Cadre** : l'espace ne peut pas être affiché dans un cadre (iframe) d'un autre site.
 - **Profil** : un compte client ne peut plus changer son nom affiché ni son e-mail par l'API de WordPress (son nom apparaît dans les validations et les e-mails).
+
+**Metricool (version 2.5)**
+
+- Le jeton Metricool est enregistré sur ton site et n'en sort que vers Metricool. Il n'est jamais réaffiché dans les réglages, ni envoyé dans la page.
+- Un compte client ne reçoit rien de Metricool : ni le bouton, ni la marque, ni les dates de programmation. Les adresses de programmation lui sont refusées (testé).
 
 **À faire de ton côté sur le site** (ça ne dépend pas de l'extension)
 

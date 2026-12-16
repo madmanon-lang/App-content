@@ -107,6 +107,20 @@ class FC_Admin {
 			)
 		);
 		FC_DB::set_access_users( $id, array_map( 'absint', (array) wp_unslash( $_POST['users'] ?? array() ) ) );
+		if ( isset( $_POST['mc_blog'] ) ) {
+			$blog  = absint( preg_replace( '/\D/', '', (string) wp_unslash( $_POST['mc_blog'] ) ) );
+			$old   = FC_Metricool::conf( $id );
+			$label = $blog && $blog === $old['blog'] ? $old['label'] : '';
+			$list  = $blog ? FC_Metricool::brands() : array();
+			if ( ! is_wp_error( $list ) ) {
+				foreach ( $list as $b ) {
+					if ( $b['id'] === $blog ) {
+						$label = $b['label'];
+					}
+				}
+			}
+			FC_Metricool::save_conf( $id, $blog, $label, sanitize_text_field( wp_unslash( $_POST['mc_time'] ?? '' ) ) );
+		}
 		FC_DB::bump( $id );
 		wp_safe_redirect( self::url( array( 'edit' => $id, 'msg' => 'saved' ) ) );
 		exit;
@@ -132,6 +146,14 @@ class FC_Admin {
 		$mail = sanitize_email( wp_unslash( $_POST['fc_notify_email'] ?? '' ) );
 		update_option( 'fc_notify_email', $mail ? $mail : get_option( 'admin_email' ) );
 		update_option( 'fc_logo', esc_url_raw( wp_unslash( $_POST['fc_logo'] ?? '' ) ) );
+		// Metricool : l'identifiant du compte, et le jeton (un champ vide garde le jeton enregistré).
+		update_option( 'fc_mc_user', absint( preg_replace( '/\D/', '', (string) wp_unslash( $_POST['fc_mc_user'] ?? '' ) ) ) );
+		$token = trim( sanitize_text_field( wp_unslash( $_POST['fc_mc_token'] ?? '' ) ) );
+		if ( ! empty( $_POST['fc_mc_forget'] ) ) {
+			delete_option( 'fc_mc_token' );
+		} elseif ( '' !== $token ) {
+			update_option( 'fc_mc_token', $token, false );
+		}
 		$q = trim( sanitize_textarea_field( wp_unslash( $_POST['fc_questionnaire'] ?? '' ) ) );
 		update_option( 'fc_questionnaire', '' === $q ? FC_DB::default_questionnaire() : $q, false );
 		wp_safe_redirect( self::url( array( 'msg' => 'settings' ) ) );
@@ -283,6 +305,8 @@ class FC_Admin {
 				<tr><th scope="row"><label for="fc-logo">Logo</label></th>
 					<td><input id="fc-logo" name="fc_logo" type="url" class="large-text" value="<?php echo esc_attr( (string) get_option( 'fc_logo' ) ); ?>" placeholder="<?php echo esc_attr( FC_Front::logo_url() ); ?>">
 					<p class="description">Laisse vide pour utiliser le logo de ton thème. Sinon, colle l’adresse d’une image de la médiathèque. Le logo est affiché en noir, sur le fond crème de l’espace.</p></td></tr>
+				<tr id="fc-mc"><th scope="row"><label for="fc-mc-user">Metricool</label></th>
+					<td><?php self::metricool_settings(); ?></td></tr>
 				<tr><th scope="row"><label for="fc-quiz">Questionnaire de démarrage</label></th>
 					<td><textarea id="fc-quiz" name="fc_questionnaire" rows="18" class="large-text code"><?php echo esc_textarea( (string) get_option( 'fc_questionnaire', FC_DB::default_questionnaire() ) ); ?></textarea>
 					<p class="description">Une question par ligne. Une ligne qui commence par <code>#</code> crée une rubrique. Les réponses déjà données restent lisibles même si tu modifies une question.</p></td></tr>
@@ -297,6 +321,59 @@ class FC_Admin {
 			<li>Envoie-lui l’adresse de l’espace client.</li>
 		</ol>
 		<?php
+	}
+
+	/** Réglages généraux : connexion au compte Metricool. */
+	private static function metricool_settings() {
+		$has = '' !== FC_Metricool::token();
+		?>
+		<p style="margin-top:0">Pour programmer les posts et stories validés dans Metricool, sur la marque de chaque client. Ton offre Metricool doit donner accès à l’API ; l’identifiant et le jeton se trouvent dans Metricool, dans les paramètres de ton compte, rubrique API.</p>
+		<p><label for="fc-mc-user">Identifiant du compte (userId)</label><br>
+		<input id="fc-mc-user" name="fc_mc_user" type="text" inputmode="numeric" class="regular-text" value="<?php echo FC_Metricool::user_id() ? (int) FC_Metricool::user_id() : ''; ?>" autocomplete="off"></p>
+		<p><label for="fc-mc-token">Jeton API</label><br>
+		<input id="fc-mc-token" name="fc_mc_token" type="password" class="regular-text" value="" autocomplete="new-password" placeholder="<?php echo $has ? esc_attr( 'Enregistré : laisse vide pour le garder' ) : ''; ?>"></p>
+		<?php if ( $has ) : ?>
+			<p><label><input type="checkbox" name="fc_mc_forget" value="1"> Déconnecter Metricool (effacer le jeton)</label></p>
+		<?php endif; ?>
+		<?php
+		if ( FC_Metricool::connected() ) {
+			$brands = FC_Metricool::brands();
+			if ( is_wp_error( $brands ) ) {
+				echo '<p id="fc-mc-state" style="color:#b32d2e"><strong>Connexion impossible.</strong> ' . esc_html( $brands->get_error_message() ) . '</p>';
+			} else {
+				$names = array_slice( wp_list_pluck( $brands, 'label' ), 0, 6 );
+				echo '<p id="fc-mc-state" style="color:#00813a"><strong>Connecté ✓</strong> ' . esc_html( count( $brands ) . ' marque' . ( count( $brands ) > 1 ? 's' : '' ) . ( $names ? ' : ' . implode( ', ', $names ) . ( count( $brands ) > 6 ? '…' : '' ) : '' ) ) . '. Choisis ensuite la marque de chaque client dans les réglages de son espace.</p>';
+			}
+		}
+		?>
+		<p class="description">Le jeton reste sur ton site : il n’est jamais envoyé aux clients, qui ne voient ni le bouton « Programmer », ni la programmation.</p>
+		<?php
+	}
+
+	/** Réglages d'un espace : sa marque Metricool et l'heure de publication par défaut. */
+	private static function metricool_feed( $feed ) {
+		if ( ! FC_Metricool::connected() ) {
+			echo '<p style="margin-top:0">Pour programmer les posts validés de cet espace dans Metricool, connecte d’abord ton compte dans les <a href="' . esc_url( self::url() . '#fc-mc' ) . '">réglages</a>.</p>';
+			return;
+		}
+		$conf   = FC_Metricool::conf( $feed->id );
+		$brands = FC_Metricool::brands( ! empty( $_GET['mc_refresh'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		if ( is_wp_error( $brands ) ) {
+			echo '<p style="margin-top:0;color:#b32d2e">Liste des marques indisponible : ' . esc_html( $brands->get_error_message() ) . '</p>';
+			echo '<p><label for="fc-mc-blog">Numéro de la marque (blogId)</label><br><input id="fc-mc-blog" name="mc_blog" type="text" inputmode="numeric" value="' . ( $conf['blog'] ? (int) $conf['blog'] : '' ) . '"></p>';
+		} else {
+			$ids = wp_list_pluck( $brands, 'id' );
+			echo '<select id="fc-mc-blog" name="mc_blog"><option value="0">— Aucune : pas de programmation —</option>';
+			if ( $conf['blog'] && ! in_array( $conf['blog'], $ids, true ) ) {
+				printf( '<option value="%d" selected>%s</option>', (int) $conf['blog'], esc_html( ( $conf['label'] ? $conf['label'] : 'Marque n° ' . $conf['blog'] ) . ' (introuvable dans ton compte)' ) );
+			}
+			foreach ( $brands as $b ) {
+				printf( '<option value="%d" %s>%s</option>', (int) $b['id'], selected( $conf['blog'], $b['id'], false ), esc_html( $b['label'] . ( $b['ig'] ? ' (@' . $b['ig'] . ')' : '' ) ) );
+			}
+			echo '</select> <a href="' . esc_url( self::url( array( 'edit' => $feed->id, 'mc_refresh' => 1 ) ) ) . '">Actualiser la liste</a>';
+		}
+		echo '<p><label for="fc-mc-time">Heure de publication par défaut</label> <input id="fc-mc-time" name="mc_time" type="time" value="' . esc_attr( $conf['time'] ) . '"></p>';
+		echo '<p class="description">Le bouton « Programmer » apparaît dans la fiche des posts et stories validés, avec cette heure (modifiable). Le client ne le voit pas.</p>';
 	}
 
 	private static function edit_screen( $feed ) {
@@ -343,6 +420,8 @@ class FC_Admin {
 					<td><p>Valider les posts, les commenter, remplir son questionnaire : toujours.</p>
 					<label><input type="checkbox" name="client_arrange" value="1" <?php checked( ! empty( $s['clientArrange'] ) ); ?>> Glisser-déposer : ajouter, remplacer ou retirer des visuels (images, carrousels, vidéos) et changer l’ordre des posts</label>
 					<p class="description">Ajouter, supprimer ou renommer des posts, la stratégie et les statistiques restent réservés à l’administration.</p></td></tr>
+				<tr><th scope="row"><label for="fc-mc-blog">Marque Metricool</label></th>
+					<td><?php self::metricool_feed( $feed ); ?></td></tr>
 			</table>
 			<?php submit_button( 'Enregistrer' ); ?>
 		</form>
@@ -362,6 +441,7 @@ class FC_Admin {
 			<input type="hidden" name="action" value="fc_delete_feed">
 			<input type="hidden" name="feed" value="<?php echo (int) $feed->id; ?>">
 			<p><label><input type="checkbox" name="confirm" value="1"> Je confirme : supprimer définitivement cet espace, ses posts, visuels, documents, réponses et statistiques.</label></p>
+			<?php if ( FC_Metricool::connected() ) : ?><p class="description">Les posts programmés dans Metricool et pas encore publiés y seront retirés.</p><?php endif; ?>
 			<?php submit_button( 'Supprimer l’espace', 'delete' ); ?>
 		</form>
 		<?php

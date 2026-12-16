@@ -44,6 +44,7 @@ const SVG={
   folder:'<svg class="ico folder-ico" viewBox="0 0 30 26" aria-hidden="true"><path d="M2 5a3 3 0 0 1 3-3h7l3 3h10a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="var(--folder)"/><path d="M2 9h26v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="#f4cd6b"/></svg>',
   folderBig:'<svg viewBox="0 0 30 26" aria-hidden="true"><path d="M2 5a3 3 0 0 1 3-3h7l3 3h10a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="var(--folder)"/><path d="M2 9h26v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="#f4cd6b"/></svg>'
 };
+SVG.clock='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
 SVG.bubble='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>';
 const GLYPH={
   carousel:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3h11a3 3 0 0 1 3 3v11h-2V6a1 1 0 0 0-1-1H7z"/><rect x="3" y="7" width="14" height="14" rx="2.5"/></svg>',
@@ -85,6 +86,15 @@ const todoAll=()=>[...todoList(),...storyTodo()].sort((a,b)=>String(a.date).loca
 const ME_ROLE=canManage?"agency":"client", AGENCY=BOOT.agency||"Agence";
 const commentsOf=id=>Array.isArray(comments[id])?comments[id]:[];
 const roleName=r=>r==="agency"?AGENCY:"Client";
+// Metricool : réservé à l'agence. BOOT.mc vaut null pour un client, et ses posts n'ont pas de « sched ».
+const MC=canManage&&BOOT.mc&&BOOT.mc.on?BOOT.mc:null;
+const mcReady=()=>!!(MC&&MC.blog);
+const hm=v=>{const [h,m]=String(v||"").split(":");return h?Number(h)+"\u00a0h"+(m&&m!=="00"?"\u00a0"+m:""):"";}; // « 18 h 30 », sans coupure
+const mcLive=t=>!!(t.sched&&!t.sched.past);
+// À reprogrammer : changé depuis la programmation, ou plus validé par le client.
+const mcStale=t=>mcLive(t)&&(t.sched.changed.length>0||stateOf(t)!=="ok");
+// Prêt à programmer : validé, avec ses visuels, pas encore programmé, date pas encore passée.
+const mcCan=t=>t.kind!=="client"&&stateOf(t)==="ok"&&slidesOf(t).length>0&&!t.sched&&String(t.date)>=todayIso;
 
 /* ---------- échanges avec WordPress ---------- */
 function apiUrl(path,query){
@@ -126,7 +136,7 @@ function write(fn){
   return p;
 }
 // Pendant une saisie, on ne redessine pas l'onglet : il le sera dès que le champ est quitté.
-const typing=()=>{const ae=root.activeElement;return !!ae&&(ae.tagName==="TEXTAREA"||(ae.tagName==="INPUT"&&/^(text|url|date|month|number|search)$/.test(ae.type)));};
+const typing=()=>{const ae=root.activeElement;return !!ae&&(ae.tagName==="TEXTAREA"||(ae.tagName==="INPUT"&&/^(text|url|date|month|number|search|time)$/.test(ae.type)));};
 let deferred=false;
 // Mise à jour discrète : toutes les 10 s, seulement si la page est visible et si quelque chose a changé.
 let refreshing=false;
@@ -302,8 +312,14 @@ function tileInner(t,i){
   const left=(has&&t.kind==="client"?`<span class="ctag">${esc(clientLabel())}</span>`:"")+(t.folder?`<a class="folder-link" href="${esc(t.folder)}" target="_blank" rel="noopener" title="${li.label}" aria-label="${li.label}">${li.small}</a>`:"");
   const st=stateOf(t);
   const big=st==="ok"?'<span class="stamp ok"><i>✓</i>Validé</span>':st==="fix"?'<span class="stamp fix"><i>✎</i>À modifier</span>':st==="todo"?'<span class="stamp todo"><i></i>À valider</span>':"";
-  const right=noteTag(t)+(formatOf(t)==="reel"?SVG.reel:formatOf(t)==="carousel"?SVG.carousel:"");
+  const right=mcTag(t)+noteTag(t)+(formatOf(t)==="reel"?SVG.reel:formatOf(t)==="carousel"?SVG.carousel:"");
   return body+big+`<div class="marks"><span class="l">${left}</span><span class="r">${right}</span></div><span class="date"><b>${esc(label(t.date))}</b><small>${esc(t.subject)}</small></span>`+(up.length?`<div class="busy"><span class="spin"></span><span data-upt="${t.id}">${upLabel(t.id)}</span></div>`:"");
+}
+// Programmé dans Metricool (agence) ; en orange s'il faut reprogrammer.
+function mcTag(t){
+  if(!mcLive(t))return"";
+  const s=t.sched, bad=mcStale(t);
+  return `<span class="tag-mc${bad?" bad":""}" title="${bad?"À reprogrammer dans Metricool":(s.draft?"Brouillon Metricool":"Programmé dans Metricool")+" : "+esc(label(s.date))+" à "+esc(hm(s.time))}">${SVG.clock}${esc(s.time)}</span>`;
 }
 // Nombre de commentaires ; en rose quand le dernier vient de l'autre côté (une réponse est attendue).
 function noteTag(t){
@@ -597,9 +613,9 @@ function mountViewer(t,keep){
 }
 
 /* ---------- fiche d'un post ---------- */
-let openId=null, confirmDel=false, cdelAsk=null;
+let openId=null, confirmDel=false, cdelAsk=null, mcAsk=false, mcBusy=null;
 const drafts={};
-function openSheet(id){if(id!==openId){vIdx=0;rmAsk=null;cdelAsk=null;}openId=id;confirmDel=false;fillSheet(id,false);if(!$("dlg").open)$("dlg").showModal();}
+function openSheet(id){if(id!==openId){vIdx=0;rmAsk=null;cdelAsk=null;mcAsk=false;}openId=id;confirmDel=false;fillSheet(id,false);if(!$("dlg").open)$("dlg").showModal();}
 $("close").onclick=()=>$("dlg").close();
 $("dlg").addEventListener("close",()=>{openId=null;if($("vbox").open)$("vbox").close();});
 
@@ -802,7 +818,7 @@ function fillSheet(id,refresh){
   const r=reviews[id]||{};
   // pendant une saisie, ne pas écraser les champs en cours
   const ae=root.activeElement;
-  if(refresh&&ae&&$("sheet").contains(ae)&&(ae.tagName==="TEXTAREA"||/^(text|url|date)$/.test(ae.type||"")))return;
+  if(refresh&&ae&&$("sheet").contains(ae)&&(ae.tagName==="TEXTAREA"||/^(text|url|date|time)$/.test(ae.type||"")))return;
   const old=$("viewer"), keep=old&&old.dataset.key===viewerKey(t)?old:null;
   const st=isStory(t), ns=slidesOf(t).length;
   const others=todoAll().filter(x=>x.id!==id);
@@ -835,6 +851,7 @@ function fillSheet(id,refresh){
       ${t.folder?`<a class="foldercard" href="${esc(t.folder)}" target="_blank" rel="noopener">${linkInfo(t).big}<span>${linkInfo(t).label}</span></a>`:(canManage?"":'<span class="meta">Aucun lien ajouté.</span>')}
       ${canManage?`<input id="ffolder" type="url" placeholder="${linkInfo(t).ph}" value="${esc(t.folder||"")}" aria-label="${linkInfo(t).lab}">`:""}
     </div>`}
+    ${captionHtml(t)}
     ${t.kind==="client"?`<p class="meta" style="margin:0">Post « ${esc(clientLabel().toLowerCase())} » : pas de validation nécessaire.</p>`:`<div class="box">
       <h3>${st?"Validation de la story":"Validation"}</h3>
       ${st?`<p class="meta" style="margin:0">${canManage?"Le client regarde la séquence en entier puis la valide d'un coup.":"Regardez la séquence en entier, puis validez-la d'un coup ou demandez des modifications."}</p>`:""}
@@ -845,12 +862,51 @@ function fillSheet(id,refresh){
       <span class="meta" id="rmeta">${r.at?"Mis à jour"+(r.byName?" par "+esc(r.byName):"")+" le "+when(r.at):""}</span>
       ${others.length?`<button class="btn ghost sm next" id="rnext" type="button">${isStory(others[0])?"Story suivante à valider →":"Publication suivante à valider →"}</button>`:""}
     </div>`}
+    ${mcBoxHtml(t)}
     ${commentsHtml(t)}
-    ${canManage?`<div class="confirm" id="delzone">${confirmDel?`${st?"Supprimer cette story et ses écrans ?":"Supprimer ce post et son visuel ?"} <button class="btn danger sm" id="delyes" type="button">Oui, supprimer</button><button class="btn ghost sm" id="delno" type="button">Annuler</button>`:`<button class="btn danger sm" id="del" type="button">${st?"Supprimer la story":"Supprimer le post"}</button>`}</div>`:""}
+    ${canManage?`<div class="confirm" id="delzone">${confirmDel?`${st?"Supprimer cette story et ses écrans ?":"Supprimer ce post et son visuel ?"}${mcLive(t)?(st?" Elle sera aussi retirée de Metricool.":" Il sera aussi retiré de Metricool."):""} <button class="btn danger sm" id="delyes" type="button">Oui, supprimer</button><button class="btn ghost sm" id="delno" type="button">Annuler</button>`:`<button class="btn danger sm" id="del" type="button">${st?"Supprimer la story":"Supprimer le post"}</button>`}</div>`:""}
   </div>`;
   mountViewer(t,keep);
   const th=$("thread"); if(th)th.scrollTop=th.scrollHeight;
   wireSheet(t);
+}
+// Légende Instagram : l'agence l'écrit, le client la lit et la valide avec le visuel. Pas de légende pour une story.
+function captionHtml(t){
+  if(isStory(t)||t.kind==="client")return"";
+  if(canManage)return `<div class="field"><label for="fcap">Légende <span class="capn" id="fcapn">${(t.caption||"").length} / 2200</span></label><textarea id="fcap" class="cap" maxlength="2200" placeholder="Le texte du post sur Instagram. Le client le lit et le valide avec le visuel.">${esc(t.caption||"")}</textarea></div>`;
+  return t.caption?`<div class="field"><span class="lab">Légende</span><p class="captext">${esc(t.caption)}</p></div>`:"";
+}
+// Programmation dans Metricool, sur la marque de l'espace : visible de l'agence seulement.
+function mcBoxHtml(t){
+  if(!MC||t.kind==="client")return"";
+  const st=isStory(t), s=t.sched, n=slidesOf(t).length, what=st?"la story":"le post", e=st?"e":"";
+  let h=`<div class="box mc" id="mcbox"><h3>Programmation Metricool</h3>`;
+  if(!MC.blog)return h+`<p class="meta" style="margin:0">Choisis la marque Metricool de cet espace pour programmer ses posts : <a href="${esc(BOOT.admin)}" target="_blank" rel="noopener">réglages de l'espace</a>.</p></div>`;
+  if(mcBusy===t.id)return h+`<p class="meta" style="margin:0"><span class="spin"></span> Envoi à Metricool…</p></div>`;
+  if(s){
+    h+=`<p class="mcok">${s.draft?`Envoyé${e} en brouillon pour le`:`✓ Programmé${e} le`} <b>${esc(longLabel(s.date))} à ${esc(hm(s.time))}</b> sur <b>${esc(s.brand)}</b>${s.n>1?` · ${s.n} stories`:""}</p>`;
+    if(s.past)return h+`<p class="meta" style="margin:0">Date passée : ${what} est normalement en ligne. <a href="${esc(s.planner)}" target="_blank" rel="noopener">Ouvrir Metricool ↗</a></p></div>`;
+    const ch={date:"la date",media:st?"les écrans":"les visuels",caption:"la légende"};
+    if(s.changed.length)h+=`<p class="mcwarn">Modifié depuis la programmation : ${s.changed.map(k=>ch[k]).join(", ")}. Reprogramme pour mettre Metricool à jour.</p>`;
+    if(stateOf(t)!=="ok")h+=`<p class="mcwarn">Le client a retiré sa validation depuis : vérifie ${what} dans Metricool, ou annule la programmation.</p>`;
+    h+=mcAsk?`<div class="confirm">Retirer ${what} de Metricool ? <button class="btn danger sm" id="mcyes" type="button">Oui, retirer</button><button class="btn ghost sm" id="mcno" type="button">Non</button></div>`
+      :`<div class="mcrow">${stateOf(t)==="ok"&&n?`<label class="mct">Heure <input type="time" id="mctime" value="${esc(s.time)}"></label><button class="btn sm${s.changed.length?"":" ghost"}" id="mcgo" type="button">Reprogrammer</button>`:""}<button class="linkbtn" id="mccancel" type="button">Annuler la programmation</button><a class="linkbtn" href="${esc(s.planner)}" target="_blank" rel="noopener">Ouvrir Metricool ↗</a></div>`;
+    return h+`</div>`;
+  }
+  if(stateOf(t)!=="ok")return h+`<p class="meta" style="margin:0">Le bouton « Programmer » apparaît quand ${what} est validé${e}.</p></div>`;
+  if(!n)return h+`<p class="meta" style="margin:0">Ajoute d'abord ${st?"les écrans":"les visuels"}.</p></div>`;
+  if(String(t.date)<todayIso)return h+`<p class="meta" style="margin:0">La date de ${what} est passée : change-la pour ${st?"la":"le"} programmer.</p></div>`;
+  h+=`<div class="mcrow"><label class="mct">Heure <input type="time" id="mctime" value="${esc(MC.time||"18:00")}"></label><label class="check"><input type="checkbox" id="mcdraft"> Brouillon</label><button class="btn sm" id="mcgo" type="button">Programmer</button></div>`;
+  h+=`<p class="meta" style="margin:0">Le ${esc(longLabel(t.date))} sur <b>${esc(MC.brand)}</b>${st&&n>1?` : ${n} stories, à une minute d'écart`:""}.${!st&&!String(t.caption||"").trim()?" Pas encore de légende : le post partira sans texte.":""}</p>`;
+  return h+`</div>`;
+}
+async function mcSchedule(id,time,draft){
+  mcBusy=id; rerender();
+  const res=await write(()=>api("tiles/"+id+"/schedule",{body:{time,draft}}).catch(e=>({err:e})));
+  mcBusy=null;
+  if(res&&res.tile)putTile(res.tile);
+  rerender();
+  return res;
 }
 function commentHtml(c){
   const del=c.canDel&&!c.pending?(cdelAsk===c.id
@@ -944,6 +1000,30 @@ function wireSheet(t){
   on("fsubj","change",e=>{const v=e.target.value.trim();if(v&&v!==t.subject)patchTile(id,{subject:v});});
   on("fsubj","keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.target.blur();}});
   on("fclient","change",e=>patchTile(id,{kind:e.target.checked?"client":"feed"}));
+  // La légende s'enregistre pendant la frappe (après une courte pause) et en quittant le champ.
+  let capT=null;
+  const saveCap=()=>{clearTimeout(capT);const el=$("fcap");if(!el)return;const v=el.value;const cur=tiles.find(x=>x.id===id);if(cur&&v!==(cur.caption||""))patchTile(id,{caption:v});};
+  on("fcap","input",e=>{const c=$("fcapn");if(c)c.textContent=e.target.value.length+" / 2200";clearTimeout(capT);capT=setTimeout(saveCap,900);});
+  on("fcap","change",saveCap);
+  on("mcgo","click",async()=>{
+    const time=$("mctime")?$("mctime").value:"", draft=!!($("mcdraft")&&$("mcdraft").checked);
+    if(!/^\d{2}:\d{2}$/.test(time)){setStatus("Choisis une heure de publication.",true);return;}
+    saveCap();
+    const res=await mcSchedule(id,time,draft);
+    if(res&&res.err){setStatus(errMsg(res.err),true);return;}
+    if(res&&res.tile){const s=res.tile.sched||{};setStatus(res.warn||((s.draft?"Envoyé en brouillon dans Metricool":"Programmé dans Metricool")+" : "+longLabel(s.date)+" à "+hm(s.time)+" ✓"),!!res.warn);}
+  });
+  on("mccancel","click",()=>{mcAsk=true;fillSheet(id,false);});
+  on("mcno","click",()=>{mcAsk=false;fillSheet(id,false);});
+  on("mcyes","click",async()=>{
+    mcAsk=false; mcBusy=id; fillSheet(id,false);
+    const res=await write(()=>api("tiles/"+id+"/unschedule").catch(e=>({err:e})));
+    mcBusy=null;
+    if(res&&res.tile)putTile(res.tile);
+    rerender();
+    if(res&&res.err)setStatus(errMsg(res.err),true);
+    else if(res)setStatus("Programmation annulée : retiré de Metricool.");
+  });
   root.querySelectorAll('input[name="fformat"]').forEach(r=>r.addEventListener("change",e=>{if(e.target.checked)patchTile(id,{format:e.target.value});}));
   on("ffolder","change",e=>{const v=e.target.value.trim();if(v&&!/^https?:\/\//i.test(v)){setStatus("Colle un lien complet qui commence par https://",true);return;}patchTile(id,{folder:v||null});});
   // « Validé » et « Modifications » s'enregistrent en un clic (la fiche reste ouverte) ;
@@ -979,6 +1059,7 @@ function wireSheet(t){
     const keep=tiles; tiles=tiles.filter(x=>x.id!==id); delete reviews[id]; delete comments[id]; rerender();
     const res=await write(()=>api("tiles/"+id+"/delete"));
     if(!res){tiles=keep;rerender();}
+    else if(res.warn)setStatus(res.warn,true);
   });
 }
 
@@ -1037,7 +1118,7 @@ function wireFeed(){
     btn.disabled=false;
     if(res){
       tiles=tiles.filter(t=>isStory(t)||monthOf(t)!==m); settings={...settings,months:(settings.months||[]).filter(x=>x!==m)};
-      $("delmonthPanel").hidden=true; rerender(); setStatus(monthName(m)+" supprimé.");
+      $("delmonthPanel").hidden=true; rerender(); setStatus(res.warn||monthName(m)+" supprimé.",!!res.warn);
     }
   };
 }
@@ -1052,8 +1133,8 @@ function defaultCalMonth(){
 function chipHtml(t){
   const st=stateOf(t), has=!!thumbUrl(t.media);
   const sto=isStory(t), cls=(t.kind==="client"?"client":st||"")+(sto?" story":"");
-  const word=t.kind==="client"?clientLabel():st==="ok"?(sto?"✓ Validée":"✓ Validé"):st==="fix"?"✎ À modifier":st==="todo"?"À valider":sto?"Écrans à venir":"Visuel à venir";
-  return `<button class="chip ${cls}" type="button" data-id="${t.id}"${canManage?' draggable="true"':""}>${has?`<img alt="" src="${esc(thumbUrl(t.media))}" loading="lazy" decoding="async">`:'<span class="ni"></span>'}<span class="tx"><b>${esc(t.subject)}</b><small>${sto?'<span class="sb">Story</span>':""}${esc(word)}${FMT[formatOf(t)]?" · "+FMT[formatOf(t)]:""}</small></span></button>`;
+  const word=t.kind==="client"?clientLabel():mcStale(t)?"⚠ À reprogrammer":mcLive(t)?(t.sched.draft?"Brouillon ":"Programmé"+(sto?"e ":" "))+hm(t.sched.time):st==="ok"?(sto?"✓ Validée":"✓ Validé"):st==="fix"?"✎ À modifier":st==="todo"?"À valider":sto?"Écrans à venir":"Visuel à venir";
+  return `<button class="chip ${cls}${mcLive(t)?" mc":""}" type="button" data-id="${t.id}"${canManage?' draggable="true"':""}>${has?`<img alt="" src="${esc(thumbUrl(t.media))}" loading="lazy" decoding="async">`:'<span class="ni"></span>'}<span class="tx"><b>${esc(t.subject)}</b><small>${sto?'<span class="sb">Story</span>':""}${esc(word)}${FMT[formatOf(t)]?" · "+FMT[formatOf(t)]:""}</small></span></button>`;
 }
 function renderCal(){
   if(!$("v-calendrier"))return;
@@ -1081,6 +1162,7 @@ function renderCal(){
     :`<span>Aucun post prévu ce mois-ci.${canManage?" Clique sur le + d'un jour pour en ajouter un.":""}</span>`;
   if(canManage&&monthPosts.length)$("calSum").innerHTML+=`<span class="tipdrag">Glisse un post sur un autre jour pour changer sa date : le feed suit. Pour changer de mois, garde-le une seconde sur ‹ ou ›.</span>`;
   $("calAdd").hidden=!canManage;
+  mcMonthBar(monthPosts);
   $$("#v-calendrier .chip").forEach(c=>{
     c.addEventListener("click",()=>openSheet(c.dataset.id));
     if(canManage){
@@ -1106,6 +1188,48 @@ function renderCal(){
     });
   });
 }
+// « Programmer les validés » : tous les posts et stories validés du mois, pas encore programmés, en une fois.
+let mcRun=false;
+function mcMonthBar(monthPosts){
+  const b=$("calMc"), pnl=$("mcPanel"); if(!b||!pnl)return;
+  const list=mcReady()?monthPosts.filter(mcCan):[];
+  b.hidden=!list.length&&!mcRun;
+  b.textContent="Programmer les validés ("+list.length+")";
+  if(!pnl.hidden&&!mcRun)mcPanel(list);
+}
+function mcPanel(list){
+  const pnl=$("mcPanel"), mn=monthName(calMonth).toLowerCase();
+  if(!list.length){pnl.hidden=true;return;}
+  const np=list.filter(t=>!isStory(t)).length, ns=list.length-np;
+  const prev=$("mcAllTime")?$("mcAllTime").value:MC.time||"18:00", prevDraft=!!($("mcAllDraft")&&$("mcAllDraft").checked);
+  pnl.innerHTML=`<p style="margin:0"><b>${impCount(np,ns)}</b> validé${list.length>1?"s":""} en ${esc(mn)}, à programmer sur <b>${esc(MC.brand)}</b> :</p>
+    <ul class="mclist">${list.map(t=>`<li>${isStory(t)?'<span class="sb">Story</span>':""}${esc(label(t.date))} · ${esc(t.subject)}</li>`).join("")}</ul>
+    <div class="mcrow"><label class="mct">Heure <input type="time" id="mcAllTime" value="${esc(prev)}"></label><label class="check"><input type="checkbox" id="mcAllDraft"${prevDraft?" checked":""}> Brouillon</label>
+    <button class="btn sm" id="mcAllGo" type="button">Programmer ${impCount(np,ns)}</button><button class="btn ghost sm" id="mcAllNo" type="button">Annuler</button></div>
+    <p class="meta" id="mcAllMsg" style="margin:0"></p>`;
+  pnl.hidden=false;
+  $("mcAllNo").onclick=()=>{pnl.hidden=true;};
+  $("mcAllGo").onclick=async()=>{
+    const time=$("mcAllTime").value, draft=$("mcAllDraft").checked;
+    if(!/^\d{2}:\d{2}$/.test(time)){setStatus("Choisis une heure de publication.",true);return;}
+    mcRun=true; $("mcAllGo").disabled=true; $("mcAllNo").disabled=true;
+    let ok=0; const errs=[];
+    for(let i=0;i<list.length;i++){
+      const t=list[i];
+      $("mcAllMsg").textContent="Envoi à Metricool… "+(i+1)+" / "+list.length;
+      const res=await write(()=>api("tiles/"+t.id+"/schedule",{body:{time,draft}}).catch(e=>({err:e})));
+      if(res&&res.tile){putTile(res.tile);ok++;}
+      else errs.push("« "+t.subject+" » : "+(res&&res.err?errMsg(res.err):"échec"));
+    }
+    mcRun=false; pnl.hidden=true; rerender();
+    setStatus((ok?ok+" programmé"+(ok>1?"s":"")+" dans Metricool ✓":"Rien n'a été programmé.")+(errs.length?" "+errs.length+" erreur"+(errs.length>1?"s":"")+" : "+errs.join(" · "):""),!!errs.length);
+  };
+}
+if($("calMc"))$("calMc").onclick=()=>{
+  const pnl=$("mcPanel");
+  if(!pnl.hidden){pnl.hidden=true;return;}
+  mcPanel([...feed(),...stories()].filter(t=>monthOf(t)===calMonth&&mcCan(t)).sort((a,b)=>String(a.date).localeCompare(String(b.date))));
+};
 let calDrag=null, flipTimer=null;
 function stopFlip(){clearTimeout(flipTimer);flipTimer=null;$$("#v-calendrier .sq.drop-over").forEach(x=>x.classList.remove("drop-over"));}
 if($("v-calendrier")){
@@ -1143,7 +1267,7 @@ function storyCard(t){
   const aria=longLabel(t.date)+", story "+t.subject+(n?", "+n+" écran"+(n>1?"s":""):"")+({ok:", validée",fix:", à modifier",todo:", à valider"}[st]||"")+(nc?", "+nc+" commentaire"+(nc>1?"s":""):"");
   return `<div class="scard${has||upPrev?"":" empty"}${st==="ok"?" done":""}" role="button" tabindex="0" data-id="${t.id}" aria-label="${esc(aria)}">${img}`
     +(n>1?`<div class="sbars" aria-hidden="true">${sl.map(()=>"<i></i>").join("")}</div>`:"")
-    +stamp+`<span class="snote">${noteTag(t)}</span>`
+    +stamp+`<span class="snote">${mcTag(t)}${noteTag(t)}</span>`
     +`<span class="sfoot"><b>${esc(label(t.date))}</b><small>${esc(t.subject)}</small>${n?`<span class="sn">${n} écran${n>1?"s":""}${vids?" · "+vids+" vidéo"+(vids>1?"s":""):""}</span>`:""}</span>`
     +(up.length?`<div class="busy"><span class="spin"></span><span data-upt="${t.id}">${upLabel(t.id)}</span></div>`:"")+`</div>`;
 }
@@ -1588,13 +1712,13 @@ function parseDate(v,d1904){
 }
 function mapFormat(v){const n=norm(v);if(!n)return null;if(/stor/.test(n))return"story";if(/car+ou?s+el|carousel|slide/.test(n))return"carousel";if(/reel|video|tiktok/.test(n))return"reel";if(/simple|single|image|photo|post|statique|visuel/.test(n))return"single";return null;}
 const isYes=v=>v===true||v===1||/^(oui|yes|x|1|vrai|true|client)/.test(norm(v));
-const RX={date:/date|^jour|^quand/,client:/gere|client/,folder:/lien|url|drive|dossier|link/,format:/format|type/,subject:/titre|sujet|theme|post|publication|contenu|idee|accroche|description|texte/};
+const RX={date:/date|^jour|^quand/,client:/gere|client/,folder:/lien|url|drive|dossier|link/,format:/format|type/,caption:/legende|caption|wording/,subject:/titre|sujet|theme|post|publication|contenu|idee|accroche|description|texte/};
 function findColumns(rows){
   for(let i=0;i<Math.min(rows.length,15);i++){
     const map={};
     (rows[i]||[]).forEach((c,j)=>{
       if(typeof c!=="string")return; const n=norm(c); if(!n)return;
-      for(const k of ["date","client","folder","format","subject"])if(map[k]==null&&RX[k].test(n)){map[k]=j;break;}
+      for(const k of ["date","client","folder","format","caption","subject"])if(map[k]==null&&RX[k].test(n)){map[k]=j;break;}
     });
     if(map.date!=null&&map.subject!=null)return {start:i+1,map};
   }
@@ -1636,7 +1760,8 @@ async function importFile(file){
       const fm=map.format!=null?mapFormat(r[map.format]):null, kind=fm==="story"&&storiesOn?"story":map.client!=null&&isYes(r[map.client])?"client":"feed";
       const key=keyOf(kind,date,subject), dup=existing.has(key)||seenKeys.has(key); seenKeys.add(key);
       const folder=map.folder!=null?String(r[map.folder]??"").trim():"";
-      impRows.push({date,subject,format:fm==="story"?null:fm,folder:/^https?:\/\//i.test(folder)?folder:"",kind,dup});
+      const caption=map.caption!=null&&kind!=="story"?String(r[map.caption]??"").replace(/\r\n?/g,"\n").trim().slice(0,2200):"";
+      impRows.push({date,subject,format:fm==="story"?null:fm,folder:/^https?:\/\//i.test(folder)?folder:"",kind,dup,caption});
     });
   }
   impRows.sort((a,b)=>a.date.localeCompare(b.date));
@@ -1649,7 +1774,7 @@ async function importFile(file){
     const dups=impRows.length-fresh.length;
     if(dups)h+=`<p class="meta" style="margin:0">${dups} doublon${dups>1?"s":""} ignoré${dups>1?"s":""}, barré${dups>1?"s":""} ci-dessous : même date et même titre qu'un post déjà dans l'espace ou qu'une autre ligne du fichier.</p>`;
     if(bad.length)h+=`<p class="warn">${bad.length} ligne${bad.length>1?"s":""} ignorée${bad.length>1?"s":""} : date ou titre manquant ou illisible (ligne${bad.length>1?"s":""} ${bad.slice(0,8).join(", ")}${bad.length>8?"…":""}).</p>`;
-    h+=`<div class="tbl"><table class="data"><thead><tr><th>Date</th><th>Titre du post</th><th>Format</th><th>Lien</th><th>Client</th></tr></thead><tbody>${impRows.slice(0,300).map(r=>`<tr${r.dup?' class="dup"':""}><td>${esc(label(r.date))}</td><td>${esc(r.subject)}</td><td>${r.kind==="story"?"Story":esc(FMT[r.format]||"")}</td><td>${r.folder?"✓":""}</td><td>${r.kind==="client"?"oui":""}</td></tr>`).join("")}</tbody></table></div>
+    h+=`<div class="tbl"><table class="data"><thead><tr><th>Date</th><th>Titre du post</th><th>Format</th><th>Lien</th><th>Légende</th><th>Client</th></tr></thead><tbody>${impRows.slice(0,300).map(r=>`<tr${r.dup?' class="dup"':""}><td>${esc(label(r.date))}</td><td>${esc(r.subject)}</td><td>${r.kind==="story"?"Story":esc(FMT[r.format]||"")}</td><td>${r.folder?"✓":""}</td><td>${r.caption?"✓":""}</td><td>${r.kind==="client"?"oui":""}</td></tr>`).join("")}</tbody></table></div>
       ${impRows.length>300?`<p class="meta" style="margin:0">… et ${impRows.length-300} autres lignes.</p>`:""}
       <div class="row">${fresh.length?`<button class="btn" type="button" id="impGo">Importer ${impCount(fresh.filter(r=>r.kind!=="story").length,fresh.filter(r=>r.kind==="story").length)}</button><button class="btn ghost" type="button" id="impCancel">Annuler</button>`:`<span>Tous les posts de ce fichier sont déjà dans l'espace.</span><button class="btn ghost" type="button" id="impCancel">Fermer</button>`}<span class="meta" id="impMsg"></span></div>`;
   }
@@ -1663,7 +1788,7 @@ async function runImport(rows){
   let cstories=0, created=0, dupes=0, skipped=0, firstMonth=null;
   for(let i=0;i<rows.length;i+=200){
     $("impMsg").textContent="Import en cours… "+Math.min(i+200,rows.length)+" / "+rows.length;
-    const chunk=rows.slice(i,i+200).map(({date,subject,format,folder,kind})=>({date,subject,format,folder,kind}));
+    const chunk=rows.slice(i,i+200).map(({date,subject,format,folder,kind,caption})=>({date,subject,format,folder,kind,caption}));
     const res=await write(()=>api("feeds/"+ID+"/tiles/bulk",{body:{rows:chunk}}));
     if(!res)break;
     (res.tiles||[]).forEach(t=>{putTile(t);if(isStory(t))cstories++;}); created+=res.created||0; dupes+=res.duplicates||0; skipped+=res.skipped||0;
