@@ -40,16 +40,10 @@ const obj=v=>v&&!Array.isArray(v)&&typeof v==="object"?v:{};
 const reduceMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const SVG={
   reel:'<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-label="Reel"><path d="M8 5.5v13l11-6.5z"/></svg>',
-  carousel:'<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-label="Carrousel"><path d="M7 3h11a3 3 0 0 1 3 3v11h-2V6a1 1 0 0 0-1-1H7z"/><rect x="3" y="7" width="14" height="14" rx="2.5"/></svg>',
-  folder:'<svg class="ico folder-ico" viewBox="0 0 30 26" aria-hidden="true"><path d="M2 5a3 3 0 0 1 3-3h7l3 3h10a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="var(--folder)"/><path d="M2 9h26v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="#f4cd6b"/></svg>',
-  folderBig:'<svg viewBox="0 0 30 26" aria-hidden="true"><path d="M2 5a3 3 0 0 1 3-3h7l3 3h10a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="var(--folder)"/><path d="M2 9h26v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="#f4cd6b"/></svg>'
+  carousel:'<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-label="Carrousel"><path d="M7 3h11a3 3 0 0 1 3 3v11h-2V6a1 1 0 0 0-1-1H7z"/><rect x="3" y="7" width="14" height="14" rx="2.5"/></svg>'
 };
 SVG.clock='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>';
 SVG.bubble='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>';
-const GLYPH={
-  carousel:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3h11a3 3 0 0 1 3 3v11h-2V6a1 1 0 0 0-1-1H7z"/><rect x="3" y="7" width="14" height="14" rx="2.5"/></svg>',
-  reel:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>'
-};
 const FMT={carousel:"Carrousel",single:"Post simple",reel:"Reel"};
 
 /* ---------- état ---------- */
@@ -316,13 +310,6 @@ function counts(){
   const all=[...posts(),...stories()], n=s=>all.filter(t=>stateOf(t)===s).length;
   $("counts").innerHTML=`<li><b>${n("todo")}</b><span>à valider</span></li><li><b>${n("fix")}</b><span>à modifier</span></li><li><b>${n("ok")}</b><span>validés</span></li>`;
 }
-function linkInfo(t){
-  if(isStory(t))return{label:"Ouvrir le dossier",lab:"Dossier de la story",ph:"Colle le lien du dossier Drive",small:SVG.folder,big:SVG.folderBig};
-  const f=formatOf(t);
-  if(f==="carousel")return{label:"Voir le carrousel",lab:"Lien du carrousel",ph:"Colle le lien du carrousel (dossier Drive)",small:`<span class="linkchip">${GLYPH.carousel}</span>`,big:`<span class="linkchip big">${GLYPH.carousel}</span>`};
-  if(f==="reel")return{label:"Voir la vidéo",lab:"Lien de la vidéo",ph:"Colle le lien de la vidéo",small:`<span class="linkchip">${GLYPH.reel}</span>`,big:`<span class="linkchip big">${GLYPH.reel}</span>`};
-  return{label:"Ouvrir le dossier",lab:"Dossier du contenu",ph:"Colle le lien du dossier Drive",small:SVG.folder,big:SVG.folderBig};
-}
 function tileInner(t,i){
   const r=reviews[t.id]||{}, has=!!fullUrl(t.media), up=upsOf(t.id), upPrev=!has&&up.find(u=>u.preview);
   let body;
@@ -330,8 +317,7 @@ function tileInner(t,i){
   else if(upPrev) body=imgTag({preview:upPrev.preview},i);
   else if(t.kind==="client") body=`<div class="ph"><span class="kicker">${esc(clientLabel())}</span><span class="subj">${esc(t.subject)}</span></div>`;
   else body=`<div class="ph"><span class="subj">${esc(t.subject)}</span>${canArrange?"<span>Déposez une ou plusieurs images, ou une vidéo</span>":"<span>Visuel à venir</span>"}</div>`;
-  const li=linkInfo(t);
-  const left=(has&&t.kind==="client"?`<span class="ctag">${esc(clientLabel())}</span>`:"")+(t.folder?`<a class="folder-link" href="${esc(t.folder)}" target="_blank" rel="noopener" title="${li.label}" aria-label="${li.label}">${li.small}</a>`:"");
+  const left=has&&t.kind==="client"?`<span class="ctag">${esc(clientLabel())}</span>`:"";
   const st=stateOf(t);
   const big=st==="ok"?'<span class="stamp ok"><i>✓</i>Validé</span>':st==="fix"?'<span class="stamp fix"><i>✎</i>À modifier</span>':st==="todo"?'<span class="stamp todo"><i></i>À valider</span>':"";
   const right=mcTag(t)+noteTag(t)+(formatOf(t)==="reel"?SVG.reel:formatOf(t)==="carousel"?SVG.carousel:"");
@@ -363,7 +349,7 @@ function renderFeed(){
     const nc=commentsOf(t.id).length;
     el.setAttribute("aria-label",longLabel(t.date)+", "+t.subject+({ok:", validé",fix:", à modifier",todo:", à valider"}[st]||"")+(nc?", "+nc+" commentaire"+(nc>1?"s":""):""));
     el.innerHTML=tileInner(t,i)+(firstOfMonth?`<span class="mchip">${esc(monthName(m))}</span>`:"");
-    el.addEventListener("click",e=>{if(e.target.closest(".folder-link"))return;openSheet(t.id);});
+    el.addEventListener("click",()=>openSheet(t.id));
     el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openSheet(t.id);}});
     if(canArrange)wireDnD(el,t);
     frag.appendChild(el);
@@ -868,11 +854,6 @@ function fillSheet(id,refresh){
         ${Object.entries(FMT).map(([v,l])=>`<label><input type="radio" name="fformat" value="${v}" ${formatOf(t)===v?"checked":""}> ${l}</label>`).join("")}
       </div>
     </div>`}`:(formatOf(t)?`<p class="meta" style="margin:0">Format : ${FMT[formatOf(t)]}</p>`:"")}
-    ${formatOf(t)==="single"||(!canManage&&!t.folder)?"":`<div class="field">
-      <span class="lab">${linkInfo(t).lab}${canManage?" (facultatif)":""}</span>
-      ${t.folder?`<a class="foldercard" href="${esc(t.folder)}" target="_blank" rel="noopener">${linkInfo(t).big}<span>${linkInfo(t).label}</span></a>`:(canManage?"":'<span class="meta">Aucun lien ajouté.</span>')}
-      ${canManage?`<input id="ffolder" type="url" placeholder="${linkInfo(t).ph}" value="${esc(t.folder||"")}" aria-label="${linkInfo(t).lab}">`:""}
-    </div>`}
     ${captionHtml(t)}
     ${t.kind==="client"?`<p class="meta" style="margin:0">Post « ${esc(clientLabel().toLowerCase())} » : pas de validation nécessaire.</p>`:`<div class="box">
       <h3>${st?"Validation de la story":"Validation"}</h3>
@@ -1048,7 +1029,6 @@ function wireSheet(t){
     else if(res)setStatus("Programmation annulée : retiré de Metricool.");
   });
   root.querySelectorAll('input[name="fformat"]').forEach(r=>r.addEventListener("change",e=>{if(e.target.checked)patchTile(id,{format:e.target.value});}));
-  on("ffolder","change",e=>{const v=e.target.value.trim();if(v&&!/^https?:\/\//i.test(v)){setStatus("Colle un lien complet qui commence par https://",true);return;}patchTile(id,{folder:v||null});});
   // « Validé » et « Modifications » s'enregistrent en un clic (la fiche reste ouverte) ;
   // « Modifications » place le curseur dans le commentaire ; « Enregistrer » publie le commentaire et ferme la fiche.
   const pickStatus=async e=>{
@@ -1316,7 +1296,7 @@ function renderStories(){
     :`<p class="hint sempty">${canManage?`Aucune story en ${mn} : clique sur « Ajouter une story », ou importe-les avec ton fichier Excel (« Story » dans la colonne Format).`:`Aucune story en ${mn}.`}</p>`;
   g.querySelectorAll(".scard").forEach(el=>{
     const id=el.dataset.id;
-    el.addEventListener("click",e=>{if(e.target.closest(".folder-link"))return;openStoryCard(id);});
+    el.addEventListener("click",()=>openStoryCard(id));
     el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openStoryCard(id);}});
     if(!canArrange)return;
     el.addEventListener("dragover",e=>{if(hasFiles(e)){e.preventDefault();e.dataTransfer.dropEffect="copy";el.classList.add("file-over");}});
@@ -1735,6 +1715,7 @@ function parseDate(v,d1904){
 }
 function mapFormat(v){const n=norm(v);if(!n)return null;if(/stor/.test(n))return"story";if(/car+ou?s+el|carousel|slide/.test(n))return"carousel";if(/reel|video|tiktok/.test(n))return"reel";if(/simple|single|image|photo|post|statique|visuel/.test(n))return"single";return null;}
 const isYes=v=>v===true||v===1||/^(oui|yes|x|1|vrai|true|client)/.test(norm(v));
+// « folder » : une colonne Lien / Drive est reconnue pour ne pas être prise pour le titre, puis ignorée.
 const RX={date:/date|^jour|^quand/,client:/gere|client/,folder:/lien|url|drive|dossier|link/,format:/format|type/,caption:/legende|caption|wording/,subject:/titre|sujet|theme|post|publication|contenu|idee|accroche|description|texte/};
 function findColumns(rows){
   for(let i=0;i<Math.min(rows.length,15);i++){
@@ -1782,9 +1763,8 @@ async function importFile(file){
       if(!date||!subject){bad.push(start+k+1);return;}
       const fm=map.format!=null?mapFormat(r[map.format]):null, kind=fm==="story"&&storiesOn?"story":map.client!=null&&isYes(r[map.client])?"client":"feed";
       const key=keyOf(kind,date,subject), dup=existing.has(key)||seenKeys.has(key); seenKeys.add(key);
-      const folder=map.folder!=null?String(r[map.folder]??"").trim():"";
       const caption=map.caption!=null&&kind!=="story"?String(r[map.caption]??"").replace(/\r\n?/g,"\n").trim().slice(0,2200):"";
-      impRows.push({date,subject,format:fm==="story"?null:fm,folder:/^https?:\/\//i.test(folder)?folder:"",kind,dup,caption});
+      impRows.push({date,subject,format:fm==="story"?null:fm,kind,dup,caption});
     });
   }
   impRows.sort((a,b)=>a.date.localeCompare(b.date));
@@ -1797,7 +1777,7 @@ async function importFile(file){
     const dups=impRows.length-fresh.length;
     if(dups)h+=`<p class="meta" style="margin:0">${dups} doublon${dups>1?"s":""} ignoré${dups>1?"s":""}, barré${dups>1?"s":""} ci-dessous : même date et même titre qu'un post déjà dans l'espace ou qu'une autre ligne du fichier.</p>`;
     if(bad.length)h+=`<p class="warn">${bad.length} ligne${bad.length>1?"s":""} ignorée${bad.length>1?"s":""} : date ou titre manquant ou illisible (ligne${bad.length>1?"s":""} ${bad.slice(0,8).join(", ")}${bad.length>8?"…":""}).</p>`;
-    h+=`<div class="tbl"><table class="data"><thead><tr><th>Date</th><th>Titre du post</th><th>Format</th><th>Lien</th><th>Légende</th><th>Client</th></tr></thead><tbody>${impRows.slice(0,300).map(r=>`<tr${r.dup?' class="dup"':""}><td>${esc(label(r.date))}</td><td>${esc(r.subject)}</td><td>${r.kind==="story"?"Story":esc(FMT[r.format]||"")}</td><td>${r.folder?"✓":""}</td><td>${r.caption?"✓":""}</td><td>${r.kind==="client"?"oui":""}</td></tr>`).join("")}</tbody></table></div>
+    h+=`<div class="tbl"><table class="data"><thead><tr><th>Date</th><th>Titre du post</th><th>Format</th><th>Légende</th><th>Client</th></tr></thead><tbody>${impRows.slice(0,300).map(r=>`<tr${r.dup?' class="dup"':""}><td>${esc(label(r.date))}</td><td>${esc(r.subject)}</td><td>${r.kind==="story"?"Story":esc(FMT[r.format]||"")}</td><td>${r.caption?"✓":""}</td><td>${r.kind==="client"?"oui":""}</td></tr>`).join("")}</tbody></table></div>
       ${impRows.length>300?`<p class="meta" style="margin:0">… et ${impRows.length-300} autres lignes.</p>`:""}
       <div class="row">${fresh.length?`<button class="btn" type="button" id="impGo">Importer ${impCount(fresh.filter(r=>r.kind!=="story").length,fresh.filter(r=>r.kind==="story").length)}</button><button class="btn ghost" type="button" id="impCancel">Annuler</button>`:`<span>Tous les posts de ce fichier sont déjà dans l'espace.</span><button class="btn ghost" type="button" id="impCancel">Fermer</button>`}<span class="meta" id="impMsg"></span></div>`;
   }
@@ -1811,7 +1791,7 @@ async function runImport(rows){
   let cstories=0, created=0, dupes=0, skipped=0, firstMonth=null;
   for(let i=0;i<rows.length;i+=200){
     $("impMsg").textContent="Import en cours… "+Math.min(i+200,rows.length)+" / "+rows.length;
-    const chunk=rows.slice(i,i+200).map(({date,subject,format,folder,kind,caption})=>({date,subject,format,folder,kind,caption}));
+    const chunk=rows.slice(i,i+200).map(({date,subject,format,kind,caption})=>({date,subject,format,kind,caption}));
     const res=await write(()=>api("feeds/"+ID+"/tiles/bulk",{body:{rows:chunk}}));
     if(!res)break;
     (res.tiles||[]).forEach(t=>{putTile(t);if(isStory(t))cstories++;}); created+=res.created||0; dupes+=res.duplicates||0; skipped+=res.skipped||0;

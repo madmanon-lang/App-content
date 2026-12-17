@@ -76,7 +76,7 @@ Chaque post contient ses vrais visuels : une image, un carrousel de plusieurs im
 - **Changer l'ordre** : fais glisser les miniatures sous l'aperçu. La première sert de couverture dans la grille.
 - **Remplacer ou retirer un visuel** : affiche-le, puis clique sur **Remplacer** ou **Retirer**. Tu peux aussi déposer un fichier directement sur sa miniature pour le remplacer.
 - **Vidéos** : envoie-les en **MP4** (export Canva, CapCut ou Premiere), jusqu'à 300 Mo. Elles partent en plusieurs morceaux, donc la limite d'envoi de l'hébergement ne bloque pas. Les `.mov` filmés sur iPhone (format HEVC) ne se lisent pas partout, par exemple dans Chrome sous Windows. L'outil te prévient quand ton navigateur ne sait pas lire une vidéo, mais une vidéo qui se lit chez toi peut ne pas se lire chez ton client : le MP4 est le plus sûr.
-- Le lien Drive reste disponible dans la fiche, mais il devient facultatif.
+- Plus de lien Drive (retiré en 2.5.3) : les visuels se voient directement dans la fiche. Les liens déjà saisis restent enregistrés, mais ne s'affichent plus.
 - Un post contient au plus 20 visuels, comme un carrousel Instagram.
 - Si l'option « Glisser-déposer » est cochée dans les réglages d'un espace, le client peut lui aussi ajouter, remplacer, retirer ou réordonner des visuels. S'il retire ou remplace un visuel que tu as déposé, le post le perd, mais le fichier reste dans **Médias** : tu peux le récupérer.
 
@@ -133,10 +133,10 @@ Après l'envoi :
 ### Importer les posts depuis Excel
 
 1. Télécharge le modèle avec le lien **Télécharger le modèle**, dans l'onglet Feed. Le fichier [`feed-client/assets/modele-import-posts.xlsx`](feed-client/assets/modele-import-posts.xlsx) est aussi dans le dépôt.
-2. Remplis une ligne par post. Seules la **date** et le **titre** sont obligatoires. Les colonnes **Format** (Carrousel, Reel, Post simple ou Story), **Lien (Drive)**, **Géré par le client** (oui/non) et **Légende** (le texte du post sur Instagram) sont facultatives. Une ligne « Story » devient une story, rangée dans l'onglet Stories.
+2. Remplis une ligne par post. Seules la **date** et le **titre** sont obligatoires. Les colonnes **Format** (Carrousel, Reel, Post simple ou Story), **Géré par le client** (oui/non) et **Légende** (le texte du post sur Instagram) sont facultatives. Une ligne « Story » devient une story, rangée dans l'onglet Stories.
 3. Dans l'onglet Feed, clique sur **Importer un Excel**. Un aperçu affiche les posts trouvés, puis tu confirmes l'import.
 
-Ton propre fichier fonctionne aussi. L'outil reconnaît les colonnes « Date », « Titre », « Sujet », « Post », « Format », « Type », « Lien », « Drive », « Légende »… même si les en-têtes ne sont pas sur la première ligne. Les dates peuvent être de vraies dates Excel, ou du texte comme `12/01/2027` ou `15 janvier`. Les fichiers CSV exportés d'Excel (séparés par des points-virgules) fonctionnent aussi.
+Ton propre fichier fonctionne aussi. L'outil reconnaît les colonnes « Date », « Titre », « Sujet », « Post », « Format », « Type », « Légende »… même si les en-têtes ne sont pas sur la première ligne. Les dates peuvent être de vraies dates Excel, ou du texte comme `12/01/2027` ou `15 janvier`. Les fichiers CSV exportés d'Excel (séparés par des points-virgules) fonctionnent aussi. Une colonne « Lien » ou « Drive » d'un ancien fichier est simplement ignorée.
 
 Tu peux réimporter le même fichier après l'avoir complété : un post qui a la même date et le même titre qu'un post existant n'est pas recréé.
 
