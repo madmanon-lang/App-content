@@ -24,7 +24,7 @@ Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages
 
 - **Un bouton « Programmer »** dans la fiche des posts et des stories validés. Le post part dans Metricool, sur la marque du client, au jour prévu et à l'heure choisie. Ce bouton est réservé à ton compte : le client ne le voit pas, et ne voit pas non plus si un post est programmé.
 - **Chaque espace a sa marque Metricool**, choisie une fois dans ses réglages. Tu ne te trompes plus de compte.
-- **Une légende par post** : tu l'écris dans la fiche, le client la lit et la valide avec le visuel, et c'est ce texte qui part dans Metricool. Elle peut aussi venir de l'Excel (colonne « Légende »).
+- **Une légende par post** : tu l'écris dans la fiche, le client la lit et la valide avec le visuel, et c'est ce texte qui part dans Metricool. Elle peut aussi venir de l'Excel (colonne « Légende »). **Pas de légende, pas de programmation** : un post sans légende ne part pas (les stories, elles, n'en ont pas besoin).
 - **Programmer tout le mois d'un coup** : dans le calendrier, « Programmer les validés » envoie tous les posts et stories validés du mois qui ne le sont pas encore.
 - **Rien ne se perd** : si tu changes la date, les visuels ou la légende après la programmation, ou si le client retire sa validation, la fiche le signale et propose de reprogrammer. Quand c'est le client qui revient sur sa validation, l'e-mail récapitulatif te le dit aussi. Supprimer un post programmé le retire aussi de Metricool.
 
@@ -116,6 +116,7 @@ Après l'envoi :
 À savoir :
 
 - Le bouton apparaît seulement pour un post validé, avec ses visuels, dont la date n'est pas passée. Un post « géré par le client » n'en a pas.
+- **Légende obligatoire** : cliquer sur « Programmer » pour un post sans légende affiche un message rouge (« Impossible de programmer : ce post n'a pas de légende… »), entoure le champ « Légende » et y place le curseur. Le message s'efface dès que tu écris. Dans « Programmer les validés » du calendrier, les posts sans légende sont signalés en rouge et ne partent pas ; les autres partent normalement. Les stories n'ont pas de légende et ne sont pas concernées.
 - **Tu ne vois pas le bouton ?** Ouvre la fiche du post : le bloc « Programmation Metricool » dit ce qui manque (Metricool pas encore connecté, marque de l'espace pas choisie, post pas encore validé, visuels manquants ou date passée), avec un lien vers le bon réglage.
 - Metricool va chercher les visuels directement sur ton site : garde les fichiers jusqu'à la publication.
 - La première fois, programme un post test en **brouillon** et vérifie-le dans Metricool avant de programmer pour de vrai.

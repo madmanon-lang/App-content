@@ -2,7 +2,7 @@
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.5.3
+Stable tag: 2.5.4
 License: GPLv2 or later
 
 Espace client clair et épuré : questionnaire de démarrage, stratégie, calendrier, feed Instagram et stories à valider, programmation dans Metricool, statistiques.
@@ -40,6 +40,10 @@ Espace client clair et épuré : questionnaire de démarrage, stratégie, calend
 * Les polices Inter Tight, Instrument Serif et JetBrains Mono sont sous licence SIL Open Font License (voir assets/fonts).
 
 == Changelog ==
+
+= 2.5.4 =
+* Metricool : légende obligatoire pour programmer un post. Message d'erreur rouge dans la fiche (champ « Légende » entouré, curseur dedans), refus aussi côté serveur ; dans « Programmer les validés », les posts sans légende sont signalés et ne partent pas. Les stories ne sont pas concernées.
+* Fiche : un clic n'est plus perdu quand on quitte un champ en cliquant directement sur un bouton (ex. : taper la légende puis cliquer aussitôt sur « Programmer »).
 
 = 2.5.3 =
 * Lien Drive retiré : plus de champ « Lien du carrousel / Dossier » dans la fiche, plus d'icône de lien sur la grille, plus de colonne « Lien (Drive) » dans le modèle Excel (une telle colonne est ignorée à l'import). Les liens déjà saisis restent en base.

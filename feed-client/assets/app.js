@@ -89,6 +89,10 @@ const MC_SETUP=canManage&&BOOT.mc&&!BOOT.mc.on?(BOOT.mc.setup||BOOT.admin||""):n
 const mcReady=()=>!!(MC&&MC.blog);
 const hm=v=>{const [h,m]=String(v||"").split(":");return h?Number(h)+"\u00a0h"+(m&&m!=="00"?"\u00a0"+m:""):"";}; // « 18 h 30 », sans coupure
 const mcLive=t=>!!(t.sched&&!t.sched.past);
+// Un post ne part dans Metricool qu'avec sa légende (une story n'en a pas).
+const mcNoCap=t=>!isStory(t)&&!String(t.caption||"").trim();
+const NOCAP="Impossible de programmer : ce post n'a pas de légende. Écris-la dans le champ « Légende », puis clique sur « Programmer ».";
+let mcCapErr=null; // id du post dont on vient de refuser la programmation faute de légende
 // À reprogrammer : changé depuis la programmation, ou plus validé par le client.
 const mcStale=t=>mcLive(t)&&(t.sched.changed.length>0||stateOf(t)!=="ok");
 // Prêt à programmer : validé, avec ses visuels, pas encore programmé, date pas encore passée.
@@ -623,7 +627,11 @@ function mountViewer(t,keep){
 /* ---------- fiche d'un post ---------- */
 let openId=null, confirmDel=false, cdelAsk=null, mcAsk=false, mcBusy=null;
 const drafts={};
-function openSheet(id){if(id!==openId){vIdx=0;rmAsk=null;cdelAsk=null;mcAsk=false;}openId=id;confirmDel=false;fillSheet(id,false);if(!$("dlg").open)$("dlg").showModal();}
+let pressAt=0, sheetLater=false;
+$("sheet").addEventListener("pointerdown",()=>{pressAt=Date.now();},true);
+const pressEnd=()=>{if(!pressAt)return;setTimeout(()=>{pressAt=0;if(sheetLater){sheetLater=false;if($("dlg").open&&openId)fillSheet(openId,true);}},0);};
+["pointerup","pointercancel","dragend"].forEach(n=>addEventListener(n,pressEnd,true));
+function openSheet(id){if(id!==openId){vIdx=0;rmAsk=null;cdelAsk=null;mcAsk=false;mcCapErr=null;}openId=id;confirmDel=false;fillSheet(id,false);if(!$("dlg").open)$("dlg").showModal();}
 $("close").onclick=()=>$("dlg").close();
 $("dlg").addEventListener("close",()=>{openId=null;if($("vbox").open)$("vbox").close();});
 
@@ -824,6 +832,9 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden&&lb&&lb.pau
 function fillSheet(id,refresh){
   const t=tiles.find(x=>x.id===id); if(!t){$("dlg").close();return;}
   const r=reviews[id]||{};
+  // Pendant un clic dans la fiche, on attend le relâchement : sinon le bouton serait remplacé sous la souris et le clic perdu
+  // (ex. : on tape la légende puis on clique aussitôt sur « Programmer » ; quitter le champ enregistre la légende et redessine).
+  if(refresh&&pressAt&&Date.now()-pressAt<3000){sheetLater=true;return;}
   // pendant une saisie, ne pas écraser les champs en cours
   const ae=root.activeElement;
   if(refresh&&ae&&$("sheet").contains(ae)&&(ae.tagName==="TEXTAREA"||/^(text|url|date|time)$/.test(ae.type||"")))return;
@@ -876,7 +887,7 @@ function fillSheet(id,refresh){
 // Légende Instagram : l'agence l'écrit, le client la lit et la valide avec le visuel. Pas de légende pour une story.
 function captionHtml(t){
   if(isStory(t)||t.kind==="client")return"";
-  if(canManage)return `<div class="field"><label for="fcap">Légende <span class="capn" id="fcapn">${(t.caption||"").length} / 2200</span></label><textarea id="fcap" class="cap" maxlength="2200" placeholder="Le texte du post sur Instagram. Le client le lit et le valide avec le visuel.">${esc(t.caption||"")}</textarea></div>`;
+  if(canManage)return `<div class="field"><label for="fcap">Légende <span class="capn" id="fcapn">${(t.caption||"").length} / 2200</span></label><textarea id="fcap" class="cap${mcCapErr===t.id?" err":""}" maxlength="2200"${mcCapErr===t.id?' aria-invalid="true" aria-describedby="mcnocap"':""} placeholder="Le texte du post sur Instagram. Le client le lit et le valide avec le visuel.">${esc(t.caption||"")}</textarea></div>`;
   return t.caption?`<div class="field"><span class="lab">Légende</span><p class="captext">${esc(t.caption)}</p></div>`:"";
 }
 // Programmation dans Metricool, sur la marque de l'espace : visible de l'agence seulement.
@@ -895,13 +906,15 @@ function mcBoxHtml(t){
     if(stateOf(t)!=="ok")h+=`<p class="mcwarn">Le client a retiré sa validation depuis : vérifie ${what} dans Metricool, ou annule la programmation.</p>`;
     h+=mcAsk?`<div class="confirm">Retirer ${what} de Metricool ? <button class="btn danger sm" id="mcyes" type="button">Oui, retirer</button><button class="btn ghost sm" id="mcno" type="button">Non</button></div>`
       :`<div class="mcrow">${stateOf(t)==="ok"&&n?`<label class="mct">Heure <input type="time" id="mctime" value="${esc(s.time)}"></label><button class="btn sm${s.changed.length?"":" ghost"}" id="mcgo" type="button">Reprogrammer</button>`:""}<button class="linkbtn" id="mccancel" type="button">Annuler la programmation</button><a class="linkbtn" href="${esc(s.planner)}" target="_blank" rel="noopener">Ouvrir Metricool ↗</a></div>`;
+    if(mcCapErr===t.id)h+=`<p class="mcerr" id="mcnocap" role="alert">${NOCAP}</p>`;
     return h+`</div>`;
   }
   if(stateOf(t)!=="ok")return h+`<p class="meta" style="margin:0">Le bouton « Programmer » apparaît quand ${what} est validé${e}.</p></div>`;
   if(!n)return h+`<p class="meta" style="margin:0">Ajoute d'abord ${st?"les écrans":"les visuels"}.</p></div>`;
   if(String(t.date)<todayIso)return h+`<p class="meta" style="margin:0">La date de ${what} est passée : change-la pour ${st?"la":"le"} programmer.</p></div>`;
   h+=`<div class="mcrow"><label class="mct">Heure <input type="time" id="mctime" value="${esc(MC.time||"18:00")}"></label><label class="check"><input type="checkbox" id="mcdraft"> Brouillon</label><button class="btn sm" id="mcgo" type="button">Programmer</button></div>`;
-  h+=`<p class="meta" style="margin:0">Le ${esc(longLabel(t.date))} sur <b>${esc(MC.brand)}</b>${st&&n>1?` : ${n} stories, à une minute d'écart`:""}.${!st&&!String(t.caption||"").trim()?" Pas encore de légende : le post partira sans texte.":""}</p>`;
+  h+=`<p class="meta" style="margin:0">Le ${esc(longLabel(t.date))} sur <b>${esc(MC.brand)}</b>${st&&n>1?` : ${n} stories, à une minute d'écart`:""}.</p>`;
+  if(mcCapErr===t.id)h+=`<p class="mcerr" id="mcnocap" role="alert">${NOCAP}</p>`;
   return h+`</div>`;
 }
 async function mcSchedule(id,time,draft){
@@ -1007,12 +1020,19 @@ function wireSheet(t){
   // La légende s'enregistre pendant la frappe (après une courte pause) et en quittant le champ.
   let capT=null;
   const saveCap=()=>{clearTimeout(capT);const el=$("fcap");if(!el)return;const v=el.value;const cur=tiles.find(x=>x.id===id);if(cur&&v!==(cur.caption||""))patchTile(id,{caption:v});};
-  on("fcap","input",e=>{const c=$("fcapn");if(c)c.textContent=e.target.value.length+" / 2200";clearTimeout(capT);capT=setTimeout(saveCap,900);});
+  on("fcap","input",e=>{const c=$("fcapn");if(c)c.textContent=e.target.value.length+" / 2200";clearTimeout(capT);capT=setTimeout(saveCap,900);
+    if(mcCapErr===id&&e.target.value.trim()){mcCapErr=null;e.target.classList.remove("err");e.target.removeAttribute("aria-invalid");const m=$("mcnocap");if(m)m.remove();const s=$("status");if(s&&s.textContent===NOCAP)setStatus("");}});
   on("fcap","change",saveCap);
   on("mcgo","click",async()=>{
     const time=$("mctime")?$("mctime").value:"", draft=!!($("mcdraft")&&$("mcdraft").checked);
     if(!/^\d{2}:\d{2}$/.test(time)){setStatus("Choisis une heure de publication.",true);return;}
     saveCap();
+    const cur=tiles.find(x=>x.id===id);
+    if(cur&&mcNoCap(cur)){
+      mcCapErr=id; setStatus(NOCAP,true); fillSheet(id,false);
+      const c=$("fcap"); if(c){c.scrollIntoView({block:"center",behavior:reduceMotion()?"auto":"smooth"});c.focus({preventScroll:true});}
+      return;
+    }
     const res=await mcSchedule(id,time,draft);
     if(res&&res.err){setStatus(errMsg(res.err),true);return;}
     if(res&&res.tile){const s=res.tile.sched||{};setStatus(res.warn||((s.draft?"Envoyé en brouillon dans Metricool":"Programmé dans Metricool")+" : "+longLabel(s.date)+" à "+hm(s.time)+" ✓"),!!res.warn);}
@@ -1203,29 +1223,33 @@ function mcMonthBar(monthPosts){
 function mcPanel(list){
   const pnl=$("mcPanel"), mn=monthName(calMonth).toLowerCase();
   if(!list.length){pnl.hidden=true;return;}
-  const np=list.filter(t=>!isStory(t)).length, ns=list.length-np;
+  const nocap=list.filter(mcNoCap), send=list.filter(t=>!mcNoCap(t));
+  const np=send.filter(t=>!isStory(t)).length, ns=send.length-np;
   const prev=$("mcAllTime")?$("mcAllTime").value:MC.time||"18:00", prevDraft=!!($("mcAllDraft")&&$("mcAllDraft").checked);
-  pnl.innerHTML=`<p style="margin:0"><b>${impCount(np,ns)}</b> validé${list.length>1?"s":""} en ${esc(mn)}, à programmer sur <b>${esc(MC.brand)}</b> :</p>
-    <ul class="mclist">${list.map(t=>`<li>${isStory(t)?'<span class="sb">Story</span>':""}${esc(label(t.date))} · ${esc(t.subject)}</li>`).join("")}</ul>
-    <div class="mcrow"><label class="mct">Heure <input type="time" id="mcAllTime" value="${esc(prev)}"></label><label class="check"><input type="checkbox" id="mcAllDraft"${prevDraft?" checked":""}> Brouillon</label>
-    <button class="btn sm" id="mcAllGo" type="button">Programmer ${impCount(np,ns)}</button><button class="btn ghost sm" id="mcAllNo" type="button">Annuler</button></div>
+  const nl=nocap.length, nocapMsg=nl?`${nl===1?"1 post n'a pas de légende : il ne sera pas programmé":nl+" posts n'ont pas de légende : ils ne seront pas programmés"}. Ajoute ${nl===1?"sa":"leur"} légende dans ${nl===1?"sa":"leur"} fiche, puis relance.`:"";
+  pnl.innerHTML=`<p style="margin:0">${send.length?`<b>${impCount(np,ns)}</b> à programmer sur <b>${esc(MC.brand)}</b> en ${esc(mn)} :`:`Rien à programmer en ${esc(mn)} pour l'instant.`}</p>
+    <ul class="mclist">${list.map(t=>mcNoCap(t)?`<li class="nocap">${esc(label(t.date))} · ${esc(t.subject)} · <b>sans légende</b></li>`:`<li>${isStory(t)?'<span class="sb">Story</span>':""}${esc(label(t.date))} · ${esc(t.subject)}</li>`).join("")}</ul>
+    ${nl?`<p class="mcerr" id="mcAllNoCap" role="alert">${nocapMsg}</p>`:""}
+    <div class="mcrow">${send.length?`<label class="mct">Heure <input type="time" id="mcAllTime" value="${esc(prev)}"></label><label class="check"><input type="checkbox" id="mcAllDraft"${prevDraft?" checked":""}> Brouillon</label>
+    <button class="btn sm" id="mcAllGo" type="button">Programmer ${impCount(np,ns)}</button>`:""}<button class="btn ghost sm" id="mcAllNo" type="button">${send.length?"Annuler":"Fermer"}</button></div>
     <p class="meta" id="mcAllMsg" style="margin:0"></p>`;
   pnl.hidden=false;
   $("mcAllNo").onclick=()=>{pnl.hidden=true;};
+  if(!send.length)return;
   $("mcAllGo").onclick=async()=>{
     const time=$("mcAllTime").value, draft=$("mcAllDraft").checked;
     if(!/^\d{2}:\d{2}$/.test(time)){setStatus("Choisis une heure de publication.",true);return;}
     mcRun=true; $("mcAllGo").disabled=true; $("mcAllNo").disabled=true;
-    let ok=0; const errs=[];
-    for(let i=0;i<list.length;i++){
-      const t=list[i];
-      $("mcAllMsg").textContent="Envoi à Metricool… "+(i+1)+" / "+list.length;
+    let ok=0; const errs=nocap.map(t=>"« "+t.subject+" » : pas de légende");
+    for(let i=0;i<send.length;i++){
+      const t=send[i];
+      $("mcAllMsg").textContent="Envoi à Metricool… "+(i+1)+" / "+send.length;
       const res=await write(()=>api("tiles/"+t.id+"/schedule",{body:{time,draft}}).catch(e=>({err:e})));
       if(res&&res.tile){putTile(res.tile);ok++;}
       else errs.push("« "+t.subject+" » : "+(res&&res.err?errMsg(res.err):"échec"));
     }
     mcRun=false; pnl.hidden=true; rerender();
-    setStatus((ok?ok+" programmé"+(ok>1?"s":"")+" dans Metricool ✓":"Rien n'a été programmé.")+(errs.length?" "+errs.length+" erreur"+(errs.length>1?"s":"")+" : "+errs.join(" · "):""),!!errs.length);
+    setStatus((ok?ok+" programmé"+(ok>1?"s":"")+" dans Metricool ✓":"Rien n'a été programmé.")+(errs.length?" "+errs.length+" non programmé"+(errs.length>1?"s":"")+" : "+errs.join(" · "):""),!!errs.length);
   };
 }
 if($("calMc"))$("calMc").onclick=()=>{

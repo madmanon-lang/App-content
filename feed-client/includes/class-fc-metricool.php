@@ -17,6 +17,7 @@ class FC_Metricool {
 	const PLANNER  = 'https://app.metricool.com/planner';
 	const TIME     = '18:00';
 	const MAX_TEXT = 2200; // longueur maximale d'une légende Instagram.
+	const NOCAP    = 'Impossible de programmer : ce post n’a pas de légende. Écris-la dans le champ « Légende » de la fiche, puis programme-le.';
 
 	/* ---------- réglages ---------- */
 
@@ -324,6 +325,10 @@ class FC_Metricool {
 		$story = 'story' === $tile->kind;
 		if ( 'client' === $tile->kind ) {
 			return new WP_Error( 'fc_mc_client', 'Ce post est publié par le client lui-même.', array( 'status' => 400 ) );
+		}
+		// Un post part toujours avec sa légende (une story n'en a pas).
+		if ( ! $story && '' === trim( (string) ( $tile->caption ?? '' ) ) ) {
+			return new WP_Error( 'fc_mc_nocaption', self::NOCAP, array( 'status' => 400 ) );
 		}
 		$review = FC_DB::review( (int) $tile->id );
 		if ( ! $review || ! (int) $review->validated ) {
