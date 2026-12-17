@@ -93,7 +93,11 @@ class FC_Metricool {
 			return null;
 		}
 		if ( ! self::connected() ) {
-			return array( 'on' => false );
+			// Pas encore connecté : la fiche explique où coller l'identifiant et le jeton.
+			return array(
+				'on'    => false,
+				'setup' => FC_Admin::url() . '#fc-mc',
+			);
 		}
 		$c = self::conf( $feed_id );
 		return array(

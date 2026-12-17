@@ -90,6 +90,8 @@ const commentsOf=id=>Array.isArray(comments[id])?comments[id]:[];
 const roleName=r=>r==="agency"?AGENCY:"Client";
 // Metricool : réservé à l'agence. BOOT.mc vaut null pour un client, et ses posts n'ont pas de « sched ».
 const MC=canManage&&BOOT.mc&&BOOT.mc.on?BOOT.mc:null;
+// Metricool pas encore connecté : lien vers les réglages, pour que l'agence sache où est passé le bouton.
+const MC_SETUP=canManage&&BOOT.mc&&!BOOT.mc.on?(BOOT.mc.setup||BOOT.admin||""):null;
 const mcReady=()=>!!(MC&&MC.blog);
 const hm=v=>{const [h,m]=String(v||"").split(":");return h?Number(h)+"\u00a0h"+(m&&m!=="00"?"\u00a0"+m:""):"";}; // « 18 h 30 », sans coupure
 const mcLive=t=>!!(t.sched&&!t.sched.past);
@@ -898,9 +900,10 @@ function captionHtml(t){
 }
 // Programmation dans Metricool, sur la marque de l'espace : visible de l'agence seulement.
 function mcBoxHtml(t){
-  if(!MC||t.kind==="client")return"";
+  if(t.kind==="client"||(!MC&&MC_SETUP===null))return"";
   const st=isStory(t), s=t.sched, n=slidesOf(t).length, what=st?"la story":"le post", e=st?"e":"";
   let h=`<div class="box mc" id="mcbox"><h3>Programmation Metricool</h3>`;
+  if(!MC)return h+`<p class="meta" style="margin:0">Metricool n'est pas encore connecté. Colle ton identifiant (userId) et ton jeton API dans <a href="${esc(MC_SETUP)}" target="_blank" rel="noopener">Espace client → Réglages → Metricool</a>, puis choisis la marque de cet espace : le bouton « Programmer » apparaîtra ici dès que ${what} sera validé${e}.</p></div>`;
   if(!MC.blog)return h+`<p class="meta" style="margin:0">Choisis la marque Metricool de cet espace pour programmer ses posts : <a href="${esc(BOOT.admin)}" target="_blank" rel="noopener">réglages de l'espace</a>.</p></div>`;
   if(mcBusy===t.id)return h+`<p class="meta" style="margin:0"><span class="spin"></span> Envoi à Metricool…</p></div>`;
   if(s){

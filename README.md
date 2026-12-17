@@ -116,6 +116,7 @@ Après l'envoi :
 À savoir :
 
 - Le bouton apparaît seulement pour un post validé, avec ses visuels, dont la date n'est pas passée. Un post « géré par le client » n'en a pas.
+- **Tu ne vois pas le bouton ?** Ouvre la fiche du post : le bloc « Programmation Metricool » dit ce qui manque (Metricool pas encore connecté, marque de l'espace pas choisie, post pas encore validé, visuels manquants ou date passée), avec un lien vers le bon réglage.
 - Metricool va chercher les visuels directement sur ton site : garde les fichiers jusqu'à la publication.
 - La première fois, programme un post test en **brouillon** et vérifie-le dans Metricool avant de programmer pour de vrai.
 
