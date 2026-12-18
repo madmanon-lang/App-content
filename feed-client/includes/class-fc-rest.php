@@ -43,6 +43,7 @@ class FC_REST {
 		$r( '/feeds/(?P<feed>\d+)/docs', 'POST', 'upload_doc' );
 		$r( '/feeds/(?P<feed>\d+)/docs/(?P<doc>\d+)', 'POST', 'update_doc' );
 		$r( '/feeds/(?P<feed>\d+)/stats', 'POST', 'save_stats' );
+		$r( '/feeds/(?P<feed>\d+)/stats/publish', 'POST', 'publish_stats' );
 		$r( '/tiles/(?P<tile>\d+)', 'POST', 'update_tile' );
 		$r( '/tiles/(?P<tile>\d+)/delete', 'POST', 'delete_tile' );
 		$r( '/tiles/(?P<tile>\d+)/slides', 'POST', 'upload_slide' );
@@ -1312,6 +1313,33 @@ class FC_REST {
 			if ( '' !== $note ) {
 				$entry['note'] = $note;
 			}
+			// Bilan du mois : le mois prochain, et jusqu'à 3 posts à la une (posts de cet espace) avec ce qui a marché.
+			$next = mb_substr( trim( sanitize_textarea_field( (string) ( $p['next'] ?? '' ) ) ), 0, 2000 );
+			if ( '' !== $next ) {
+				$entry['next'] = $next;
+			}
+			$top = array();
+			foreach ( ( is_array( $p['top'] ?? null ) ? $p['top'] : array() ) as $t ) {
+				$tid  = (int) ( is_array( $t ) ? ( $t['id'] ?? 0 ) : 0 );
+				$tile = $tid ? FC_DB::tile( $tid ) : null;
+				if ( ! $tile || (int) $tile->feed_id !== (int) $c['feed']->id || isset( $top[ $tid ] ) ) {
+					continue;
+				}
+				$top[ $tid ] = array(
+					'id'  => (string) $tid,
+					'txt' => mb_substr( trim( sanitize_text_field( (string) ( $t['txt'] ?? '' ) ) ), 0, 120 ),
+				);
+				if ( count( $top ) >= 3 ) {
+					break;
+				}
+			}
+			if ( $top ) {
+				$entry['top'] = array_values( $top );
+			}
+			// Un mois déjà publié le reste quand on corrige ses chiffres.
+			if ( ! empty( $stats[ $month ]['pub'] ) ) {
+				$entry['pub'] = $stats[ $month ]['pub'];
+			}
 			$stats[ $month ] = $entry;
 		}
 		ksort( $stats );
@@ -1319,6 +1347,59 @@ class FC_REST {
 		return array(
 			'stats'   => (object) $stats,
 			'version' => FC_DB::bump( $c['feed']->id ),
+		);
+	}
+
+	/**
+	 * Bilan du mois : le publier (le client le voit dans son espace), avec ou sans e-mail au client, ou retirer la publication.
+	 * Paramètres : month, unpublish (bool), notify (bool, e-mail aux comptes clients de l'espace), copy (bool, copie à l'agence).
+	 */
+	public static function publish_stats( WP_REST_Request $req ) {
+		$c = self::ctx( $req['feed'] );
+		if ( is_wp_error( $c ) ) {
+			return $c;
+		}
+		if ( ! $c['manage'] ) {
+			return self::deny();
+		}
+		$p     = self::params( $req );
+		$month = (string) ( $p['month'] ?? '' );
+		$stats = FC_DB::get_meta( $c['feed']->id, 'stats', array() );
+		$stats = is_array( $stats ) ? $stats : array();
+		$entry = is_array( $stats[ $month ] ?? null ) ? $stats[ $month ] : null;
+		if ( ! $entry || ! array_intersect_key( $entry, FC_DB::METRICS ) ) {
+			return new WP_Error( 'fc_no_stats', 'Saisis d’abord les chiffres de ce mois, puis publie son bilan.', array( 'status' => 400 ) );
+		}
+		$out = array();
+		if ( ! empty( $p['unpublish'] ) ) {
+			unset( $stats[ $month ]['pub'] );
+		} else {
+			$pub  = is_array( $entry['pub'] ?? null ) ? $entry['pub'] : array();
+			$user = wp_get_current_user();
+			if ( empty( $pub['at'] ) ) {
+				$pub['at'] = (int) round( microtime( true ) * 1000 );
+				$pub['by'] = FC_DB::person_name( $user );
+			}
+			if ( ! empty( $p['notify'] ) ) {
+				$mail = FC_Notify::bilan( $c['feed'], $month, $stats, ! empty( $p['copy'] ) );
+				if ( $mail['sent'] ) {
+					$pub['sent'] = $mail['sent'];
+					$pub['mail'] = (int) round( microtime( true ) * 1000 );
+				}
+				$out['sent'] = $mail['sent'];
+				if ( $mail['warn'] ) {
+					$out['warn'] = $mail['warn'];
+				}
+			}
+			$stats[ $month ]['pub'] = $pub;
+		}
+		FC_DB::set_meta( $c['feed']->id, 'stats', $stats );
+		return array_merge(
+			$out,
+			array(
+				'stats'   => (object) $stats,
+				'version' => FC_DB::bump( $c['feed']->id ),
+			)
 		);
 	}
 }

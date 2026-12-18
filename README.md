@@ -18,7 +18,16 @@ Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages
 - **Calendrier** : les posts prévus, mois par mois, avec leur statut (à valider, validé, à modifier). Ajouter un post sur un jour (bouton +) et glisser un post sur un autre jour pour changer sa date, c’est réservé à ton compte. Le feed suit : le post se range à sa nouvelle place dans la grille, et change de mois si besoin. Pour l’emmener dans un autre mois, garde-le une seconde sur ‹ ou › pendant que tu le glisses. Les stories y figurent aussi, avec une étiquette « Story » et une miniature ronde. Sur téléphone, le calendrier devient une liste.
 - **Questionnaire de démarrage** : le client répond à son rythme, ses réponses s'enregistrent toutes seules. Il clique ensuite sur « Envoyer le questionnaire ». Tu vois ses réponses dans son espace, même avant l'envoi. Les questions se modifient dans **Espace client → Réglages**.
 - **Stratégie** : tu déposes un PDF, le client le lit dans la page ou le télécharge. Les versions précédentes restent accessibles.
-- **Statistiques** : tu saisis les chiffres du mois. Le client voit les chiffres clés, leur évolution par rapport au mois précédent, une courbe par indicateur et ton commentaire du mois.
+- **Statistiques** : tu saisis les chiffres du mois. Le client voit les chiffres clés, leur évolution par rapport au mois précédent, une courbe par indicateur et ton commentaire du mois. Chaque mois a aussi son **bilan** : quelques pages à feuilleter, à télécharger en PDF ou en PowerPoint, que tu publies pour le client (voir « Le bilan du mois » plus bas).
+
+### Nouveautés de la version 2.6 : le bilan du mois
+
+- **Un bilan par mois**, dans l'onglet Statistiques : 6 pages au format présentation (couverture, chiffres du mois, évolution sur 12 mois, posts du mois, posts à la une, ton mot et le mois prochain).
+- **Tout se remplit à la main**, dans le même formulaire que les chiffres : deux nouveaux champs, « Le mois prochain » et « Posts à la une » (jusqu'à 3 posts du mois, choisis d'un clic, avec une ligne « Ce qui a marché »).
+- **Trois sorties** : « Télécharger en PDF » (une page par diapositive, en 16:9), « Exporter en PowerPoint » (un fichier .pptx qui s'ouvre dans PowerPoint et Keynote, et s'importe dans Google Slides ou Canva, avec des courbes modifiables), et un **e-mail au client** quand tu publies le bilan.
+- **Brouillon, puis publication** : le client ne voit le bilan d'un mois qu'une fois publié. L'e-mail lui donne ses chiffres clés et un bouton qui ouvre directement son bilan.
+
+Le détail est plus bas, dans « Le bilan du mois ».
 
 ### Nouveautés de la version 2.5 : programmer dans Metricool
 
@@ -152,7 +161,38 @@ Tu peux réimporter le même fichier après l'avoir complété : un post qui a l
 
 Tu saisis les chiffres une fois par mois : abonnés, comptes touchés, vues, interactions, visites du profil, clics sur le lien, publications. Laisse vide un indicateur que tu ne suis pas. Pour le client, chaque chiffre est comparé au mois précédent, avec une courbe et un tableau. Les chiffres se trouvent dans Instagram (Tableau de bord professionnel → Statistiques) ou dans Meta Business Suite.
 
-Plus tard, ces chiffres pourront être remplis automatiquement depuis Metricool. La saisie manuelle n'a besoin d'aucun accès aux comptes de tes clients.
+La saisie reste manuelle : elle n'a besoin d'aucun accès aux comptes de tes clients.
+
+L'onglet Statistiques est coché d'office pour un « Client local ». Pour une « Maison d'édition », coche-le dans les réglages de l'espace (**Espace client → l'espace → Onglets**).
+
+### Le bilan du mois
+
+**Le remplir.** Dans « Saisir les chiffres d'un mois », choisis le mois puis remplis :
+- les chiffres et « Le mot de l'agence », comme avant ;
+- « Le mois prochain » : ce que tu prévois, une idée par ligne si tu veux ;
+- « Posts à la une » : clique sur 1 à 3 visuels parmi les posts du mois. Ils se numérotent dans l'ordre du clic. Pour chacun, une ligne « Ce qui a marché » (120 caractères). La croix le retire.
+
+Clique sur « Enregistrer le mois ». Tout champ vide est simplement absent du bilan : pas de posts à la une, pas de page « À la une ».
+
+**Le voir.** La liste « Bilans du mois » montre chaque mois saisi, avec son état : Brouillon ou Publié. Un clic ouvre le bilan :
+1. la couverture (ton logo, le mois, le nom du client) ;
+2. les chiffres du mois, comparés au mois précédent ;
+3. l'évolution sur 12 mois, une courbe par indicateur (abonnés, comptes touchés, vues, interactions) ;
+4. les posts du mois : combien, par format (carrousels, reels, posts simples), les jours de stories, et leurs miniatures ;
+5. les posts à la une, avec ce qui a marché ;
+6. ton mot et le mois prochain.
+
+Sur un écran large, ce sont des pages au format présentation. Sur téléphone, elles deviennent des cartes qui défilent.
+
+**Le télécharger.**
+- « Télécharger en PDF » ouvre une fenêtre qui lance l'impression : choisis « Enregistrer au format PDF ». Une diapositive par page, en 16:9, aux couleurs de l'espace. Le client a ce bouton aussi.
+- « Exporter en PowerPoint » (ton compte seulement) télécharge un fichier .pptx. Il s'ouvre dans PowerPoint ou Keynote. Pour Google Slides : dépose-le dans Drive, puis « Ouvrir avec Google Slides ». Canva l'importe aussi. Les courbes restent modifiables. Les polices (Inter Tight, Instrument Serif, JetBrains Mono) sont gratuites sur Google Fonts : installe-les sur ton ordinateur pour retrouver exactement le style ; sinon le logiciel en prend une proche.
+
+**Le publier.** En haut du bilan, « Publier le bilan » (un second clic confirme). Tant que la case « Prévenir le client par e-mail » est cochée, chaque compte client de l'espace reçoit un e-mail : « Bonjour Camille », ses chiffres clés et leur évolution, le début de ton mot, et un bouton « Voir le bilan » qui ouvre directement ce bilan (après connexion si besoin). S'il répond à l'e-mail, sa réponse t'arrive. « M'envoyer une copie » te l'envoie aussi.
+
+Une fois publié, tu vois la date, qui l'a publié et à combien de personnes l'e-mail est parti. « Renvoyer l'e-mail » le renvoie, « Retirer la publication » le repasse en brouillon : le client ne le voit plus, son contenu est gardé. Corriger les chiffres d'un mois publié ne le dépublie pas.
+
+Ce que voit le client : la liste des bilans publiés, chacun à feuilleter et à télécharger en PDF. Il ne voit ni les brouillons, ni le mois prochain et les posts à la une d'un mois pas encore publié, ni le bouton PowerPoint, ni qui a publié.
 
 ### Les notifications par e-mail
 
@@ -166,11 +206,12 @@ Plus tard, ces chiffres pourront être remplis automatiquement depuis Metricool.
 
 ### Pourquoi c'est rapide
 
-- La page « Espace client » s'affiche en plein écran, sans le thème ni les scripts des autres extensions. Elle pèse environ 15 Ko compressée, plus le script (42 Ko compressé, gardé en cache par le navigateur) et les visuels.
+- La page « Espace client » s'affiche en plein écran, sans le thème ni les scripts des autres extensions. Elle pèse environ 15 Ko compressée, plus le script (53 Ko compressé, gardé en cache par le navigateur) et les visuels.
 - Toutes les données de l'espace sont incluses dans la page : rien à attendre au premier affichage. Chaque onglet n'est dessiné qu'au moment où on l'ouvre.
 - Les images sont réduites dans le navigateur avant l'envoi (1440 px). La grille utilise des miniatures de 640 px qui ne se chargent qu'au défilement.
 - Dans un carrousel, les images se chargent au fur et à mesure qu'on le fait défiler. Une vidéo ne se télécharge qu'à l'ouverture de sa fenêtre de lecture, et le téléchargement s'arrête quand on la ferme : la fiche reste légère.
 - Les polices sont fournies avec l'extension : rien n'est chargé depuis Google.
+- Le module qui fabrique les fichiers PowerPoint (PptxGenJS, 450 Ko) n'est chargé qu'au moment où tu cliques sur « Exporter en PowerPoint ».
 - Les modifications s'affichent tout de suite et s'enregistrent en arrière-plan. Ce que fait l'autre personne apparaît en moins de 10 secondes.
 
 ### Installation, ou mise à jour depuis la version 1
@@ -192,6 +233,8 @@ Plus tard, ces chiffres pourront être remplis automatiquement depuis Metricool.
 | Ajouter, remplacer, retirer ou réordonner les visuels d'un post ou les écrans d'une story, réordonner les posts | ✓ | ✓ si l'option est cochée |
 | Ajouter, supprimer ou dater un post ou une story, importer un Excel, supprimer un mois | ✓ | — |
 | Déposer la stratégie, saisir les statistiques | ✓ | — |
+| Publier le bilan du mois, l'exporter en PowerPoint | ✓ | — |
+| Feuilleter le bilan du mois, le télécharger en PDF | ✓ (tous les mois) | ✓ (les bilans publiés) |
 | Écrire la légende d'un post | ✓ | — (il la lit et la valide avec le visuel) |
 | Programmer dans Metricool, voir ce qui est programmé | ✓ | — (ni bouton, ni repère) |
 | Voir l'espace d'un autre client | ✓ (menu en haut de l'espace) | — |

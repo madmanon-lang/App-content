@@ -164,10 +164,13 @@ window.addEventListener("pagehide",()=>flushQuiz(false,true));
 let statusTimer=null;
 function setStatus(msg,err){
   const s=$("status"); clearTimeout(statusTimer);
+  const open=[...$$("dialog")].filter(d=>d.open).pop();
+  if(open&&s.parentNode!==open)open.appendChild(s); else if(!open&&s.parentNode!==root)root.insertBefore(s,$("timeline"));
   s.className="status"+(err?" err":""); s.textContent=msg||"";
   if(msg&&!err)statusTimer=setTimeout(()=>{s.textContent="";},5000);
 }
 $("status").addEventListener("click",()=>setStatus(""));
+$$("dialog").forEach(d=>d.addEventListener("close",()=>{const s=$("status");if(s.parentNode===d)root.insertBefore(s,$("timeline"));}));
 
 /* ---------- barre du haut et onglets ---------- */
 function renderTop(){
@@ -200,6 +203,7 @@ function rerender(fromRefresh){
   badges();
   if(fromRefresh&&typing()&&current!=="feed")deferred=true; else renderView();
   if($("dlg").open&&openId)fillSheet(openId,true);
+  if($("bilanDlg")&&$("bilanDlg").open)renderBilan();
 }
 function badges(){
   const set=(t,txt,dot,title)=>{const b=root.querySelector("#tab-"+t+" .b");if(!b)return;b.hidden=!txt&&!dot;b.textContent=dot?"":txt;b.classList.toggle("dot",!!dot);if(title)b.title=title;else b.removeAttribute("title");};
@@ -220,7 +224,15 @@ $$(".vtab").forEach(b=>{
   });
 });
 window.addEventListener("popstate",()=>{const h=location.hash.slice(1);if(tabOn(h)&&h!==current)show(h);});
+const askedBilan=(()=>{
+  const q=new URLSearchParams(location.search), k=q.get("fc_bilan");
+  if(k===null)return null;
+  q.delete("fc_bilan");
+  try{history.replaceState(history.state,"",location.pathname+(q.toString()?"?"+q:"")+(location.hash||"#stats"));}catch(e){}
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(k)?k:"";
+})();
 function initialTab(){
+  if(askedBilan!==null&&tabOn("stats"))return"stats";
   const h=location.hash.slice(1);
   if(tabOn(h))return h;
   if(!canManage&&TABS.includes("questionnaire")&&quiz&&quiz.status!=="submitted")return"questionnaire";
@@ -1493,10 +1505,19 @@ const axisNum=v=>fr(Math.abs(v)>=10000?nfc.format(v):nf.format(v));
 const full=v=>fr(nf.format(v));
 const hasStat=(k,m)=>!!stats[k]&&typeof stats[k][m]==="number";
 let statMetric=null, statTable=false, panelOpen=null, statMonth=null;
+// Évolution d'un chiffre par rapport au mois précédent qui a des chiffres.
+function evo(v,p,pk){
+  if(p===null||p===undefined||!pk)return{cls:"",txt:"Premier mois"};
+  const pm=MONTHS_FULL[+pk.slice(5)-1];
+  if(p===0)return{cls:v>0?"up":"",txt:(v>0?"▲ ":"")+"vs 0 en "+pm};
+  const pct=(v-p)/p*100, r=Math.round(pct);
+  if(Math.abs(pct)<0.5)return{cls:"",txt:"= stable vs "+pm};
+  return{cls:pct>0?"up":"down",txt:(pct>0?"▲ +":"▼ −")+(Math.abs(r)||"<1")+" % vs "+pm};
+}
+const statKeys=()=>Object.keys(stats).sort().filter(k=>MK.some(m=>hasStat(k,m)));
 function renderStats(){
   const el=$("stats"); if(!el)return;
-  const keys=Object.keys(stats).sort();
-  const withData=keys.filter(k=>MK.some(m=>hasStat(k,m)));
+  const withData=statKeys();
   const last=withData[withData.length-1], prev=withData[withData.length-2];
   const present=MK.filter(m=>withData.some(k=>hasStat(k,m)));
   if(!statMetric||!present.includes(statMetric))statMetric=present.includes("followers")?"followers":present[0]||null;
@@ -1508,16 +1529,10 @@ function renderStats(){
       :'<div class="empty"><p class="manu">Bientôt ici.</p><p>Vos statistiques mensuelles apparaîtront ici : abonnés, comptes touchés, interactions… avec leur évolution mois après mois.</p></div>';
     el.innerHTML=h; wireStatsForm(); return;
   }
+  h+=bilansHtml();
   h+='<div class="kpis">'+MK.filter(m=>hasStat(last,m)).map(m=>{
-    const v=stats[last][m], p=prev&&hasStat(prev,m)?stats[prev][m]:null;
-    let d='<span class="d">Premier mois</span>';
-    if(p!==null){
-      if(p===0)d=`<span class="d${v>0?" up":""}">${v>0?"▲ ":""}vs 0 en ${esc(MONTHS_FULL[+prev.slice(5)-1])}</span>`;
-      else{const pct=(v-p)/p*100, r=Math.round(pct);
-        d=Math.abs(pct)<0.5?`<span class="d">= stable vs ${esc(MONTHS_FULL[+prev.slice(5)-1])}</span>`
-          :`<span class="d ${pct>0?"up":"down"}">${pct>0?"▲ +":"▼ −"}${Math.abs(r)||"<1"} % vs ${esc(MONTHS_FULL[+prev.slice(5)-1])}</span>`;}
-    }
-    return `<div class="kpi"><span class="v">${esc(num(v))}</span><span class="l">${esc(M[m].toLowerCase())}</span>${d}${spark(withData.filter(k=>hasStat(k,m)).slice(-12).map(k=>stats[k][m]))}</div>`;
+    const v=stats[last][m], p=prev&&hasStat(prev,m)?stats[prev][m]:null, d=evo(v,p,prev);
+    return `<div class="kpi"><span class="v">${esc(num(v))}</span><span class="l">${esc(M[m].toLowerCase())}</span><span class="d${d.cls?" "+d.cls:""}">${esc(d.txt)}</span>${spark(withData.filter(k=>hasStat(k,m)).slice(-12).map(k=>stats[k][m]))}</div>`;
   }).join("")+'</div>';
   if(stats[last].note)h+=`<div class="note"><p class="eyebrow" style="margin:0">le mot de l'agence</p><p>${esc(stats[last].note)}</p></div>`;
   h+=`<div class="chartcard"><div class="mseg" role="group" aria-label="Indicateur affiché">${present.map(m=>`<button type="button" data-m="${m}" aria-pressed="${m===statMetric}">${esc(M[m])}</button>`).join("")}</div>
@@ -1527,6 +1542,7 @@ function renderStats(){
   el.innerHTML=h;
   el.querySelectorAll(".mseg [data-m]").forEach(b=>b.onclick=()=>{statMetric=b.dataset.m;el.querySelectorAll(".mseg [data-m]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));drawChart();});
   $("tblBtn").onclick=()=>{statTable=!statTable;renderStats();};
+  el.querySelectorAll("[data-bilan]").forEach(b=>b.onclick=()=>openBilan(b.dataset.bilan));
   wireStatsForm(); drawChart();
 }
 function spark(vals){
@@ -1607,22 +1623,59 @@ function drawChart(){
   box.onblur=hide;
 }
 let resizeT=null;
-window.addEventListener("resize",()=>{clearTimeout(resizeT);resizeT=setTimeout(()=>{if(current==="stats")drawChart();},150);});
+// Ce qui est tapé dans le formulaire et pas encore enregistré : gardé si l'onglet se redessine.
+let statDraft=null;
+function formDraft(){
+  if(statDraft&&statDraft.month===statMonth)return statDraft;
+  const e=stats[statMonth]||{}, values={};
+  MK.forEach(m=>{if(typeof e[m]==="number")values[m]=String(e[m]).replace(".",",");});
+  return {month:statMonth,values,note:e.note||"",next:e.next||"",top:(Array.isArray(e.top)?e.top:[]).map(x=>({id:String(x.id),txt:String(x.txt||"")}))};
+}
+function readForm(){
+  const d=formDraft(), values={};
+  $$("#statPanel [data-metric]").forEach(i=>{if(i.value.trim()!=="")values[i.dataset.metric]=i.value;});
+  const top=d.top.map(x=>{const i=root.querySelector(`#statPanel [data-toptxt="${x.id}"]`);return {id:x.id,txt:i?i.value:x.txt};});
+  return {month:statMonth,values,note:$("sNote")?$("sNote").value:d.note,next:$("sNext")?$("sNext").value:d.next,top};
+}
+const byDate=(a,b)=>String(a.date).localeCompare(String(b.date))||a.pos-b.pos;
+function topPicker(d){
+  const list=posts().filter(t=>monthOf(t)===statMonth).sort(byDate), sel=d.top.map(x=>x.id), max=sel.length>=3;
+  let h=list.length?`<div class="tpick" role="group" aria-labelledby="sTopLab">${list.map(t=>{
+    const i=sel.indexOf(String(t.id)), on=i>=0, img=thumbUrl(t.media);
+    return `<button type="button" class="tp${on?" on":""}" data-top="${t.id}" aria-pressed="${on}"${!on&&max?" disabled":""} title="${esc(t.subject)} · ${esc(label(t.date))}" aria-label="${esc(t.subject)}, ${esc(label(t.date))}">${img?`<img alt="" src="${esc(img)}" loading="lazy" decoding="async">`:`<span class="ni">${esc(t.subject)}</span>`}${on?`<b>${i+1}</b>`:""}</button>`;}).join("")}</div>`
+    :'<p class="hint">Aucun post dans l\'espace pour ce mois-là.</p>';
+  if(d.top.length)h+=`<ol class="tsel">${d.top.map((x,i)=>{const t=tiles.find(y=>String(y.id)===x.id), name=t?t.subject:"Post supprimé";
+    return `<li><span class="n">${i+1}</span><span class="s"><b>${esc(name)}</b>${t?`<small>${esc(label(t.date))}</small>`:""}</span><input type="text" data-toptxt="${x.id}" maxlength="120" placeholder="Ce qui a marché : le format, le sujet, l'heure…" value="${esc(x.txt)}" aria-label="Ce qui a marché pour ${esc(name)}"><button class="x" type="button" data-untop="${x.id}" aria-label="Retirer ${esc(name)} de la une">×</button></li>`;}).join("")}</ol>`;
+  else if(list.length)h+='<p class="hint">Clique sur un visuel pour le mettre à la une du bilan.</p>';
+  return h;
+}
 function statsForm(){
   if(!statMonth)statMonth=addMonths(thisMonth,-1);
-  const cur=stats[statMonth]||{};
+  const d=formDraft();
   return `<details class="panel" id="statPanel"${panelOpen?" open":""}><summary>Saisir les chiffres d'un mois</summary><div class="in">
     <div class="row"><div class="field" style="flex:0 0 200px"><label for="sMonth">Mois</label><input id="sMonth" type="month" value="${statMonth}"></div>
       <p class="hint" style="flex:1 1 260px">Relève les chiffres dans Instagram (Tableau de bord professionnel → Statistiques) ou Meta Business Suite, sur le mois complet.</p></div>
-    <div class="mgrid">${MK.map(m=>`<div class="field"><label for="s-${m}">${esc(M[m])}</label><input id="s-${m}" data-metric="${m}" type="text" inputmode="decimal" placeholder="—" value="${typeof cur[m]==="number"?esc(String(cur[m]).replace(".",",")):""}"></div>`).join("")}</div>
-    <div class="field"><label for="sNote">Le mot de l'agence (visible par le client)</label><textarea id="sNote" placeholder="Ce qu'on retient du mois : le post qui a le mieux marché, ce qu'on ajuste le mois prochain…">${esc(cur.note||"")}</textarea></div>
+    <div class="mgrid">${MK.map(m=>`<div class="field"><label for="s-${m}">${esc(M[m])}</label><input id="s-${m}" data-metric="${m}" type="text" inputmode="decimal" placeholder="—" value="${esc(d.values[m]||"")}"></div>`).join("")}</div>
+    <div class="field"><label for="sNote">Le mot de l'agence (visible par le client)</label><textarea id="sNote" placeholder="Ce qu'on retient du mois : le post qui a le mieux marché, ce qu'on ajuste le mois prochain…">${esc(d.note)}</textarea></div>
+    <div class="field"><label for="sNext">Le mois prochain (dans le bilan)</label><textarea id="sNext" placeholder="Ce qu'on prévoit : les temps forts, les formats qu'on va tester…">${esc(d.next)}</textarea></div>
+    <div class="field"><span class="lab" id="sTopLab">Posts à la une (3 maximum, dans le bilan)</span>${topPicker(d)}</div>
     <div class="row"><button class="btn" id="sSave" type="button">Enregistrer le mois</button>${stats[statMonth]?'<button class="btn danger sm" id="sDel" type="button">Supprimer ce mois</button>':""}<span class="meta" id="sMeta"></span></div>
   </div></details>`;
 }
 function wireStatsForm(){
   const p=$("statPanel"); if(!p)return;
   p.addEventListener("toggle",()=>{panelOpen=p.open;});
-  $("sMonth").addEventListener("change",e=>{if(/^\d{4}-\d{2}$/.test(e.target.value)){statMonth=e.target.value;renderStats();$("sMonth")?.focus();}});
+  p.addEventListener("input",e=>{if(e.target.id!=="sMonth")statDraft=readForm();});
+  $("sMonth").addEventListener("change",e=>{if(/^\d{4}-\d{2}$/.test(e.target.value)){statMonth=e.target.value;statDraft=null;renderStats();$("sMonth")?.focus();}});
+  p.querySelectorAll("[data-top]").forEach(b=>b.onclick=()=>{
+    const d=readForm(), id=b.dataset.top, i=d.top.findIndex(x=>x.id===id);
+    if(i>=0)d.top.splice(i,1); else if(d.top.length<3)d.top.push({id,txt:""});
+    statDraft=d; renderStats();
+    const f=root.querySelector(i>=0?`#statPanel [data-top="${id}"]`:`#statPanel [data-toptxt="${id}"]`); if(f)f.focus();
+  });
+  p.querySelectorAll("[data-untop]").forEach(b=>b.onclick=()=>{
+    const d=readForm(); d.top=d.top.filter(x=>x.id!==b.dataset.untop); statDraft=d; renderStats();
+  });
   $("sSave").onclick=async()=>{
     const values={}; let bad=false;
     $$("#statPanel [data-metric]").forEach(i=>{
@@ -1632,16 +1685,343 @@ function wireStatsForm(){
     });
     if(bad){$("sMeta").textContent="Un chiffre n'est pas lisible : utilise seulement des nombres (ex. 1 250 ou 3,5).";return;}
     $("sSave").disabled=true;
-    const res=await write(()=>api("feeds/"+ID+"/stats",{body:{month:statMonth,values,note:$("sNote").value}}));
-    if(res&&res.stats){stats=obj(res.stats);renderStats();setStatus(monthName(statMonth)+" enregistré.");}
+    const f=readForm();
+    const res=await write(()=>api("feeds/"+ID+"/stats",{body:{month:statMonth,values,note:f.note,next:f.next,top:f.top}}));
+    if(res&&res.stats){stats=obj(res.stats);statDraft=null;renderStats();setStatus(monthName(statMonth)+" enregistré.");}
     else if($("sSave"))$("sSave").disabled=false;
   };
   const del=$("sDel");
   if(del)del.onclick=async()=>{
     if(del.dataset.armed!=="1"){del.dataset.armed="1";del.textContent="Confirmer la suppression";return;}
     const res=await write(()=>api("feeds/"+ID+"/stats",{body:{month:statMonth,delete:true}}));
-    if(res&&res.stats){stats=obj(res.stats);renderStats();setStatus(monthName(statMonth)+" supprimé.");}
+    if(res&&res.stats){stats=obj(res.stats);statDraft=null;renderStats();setStatus(monthName(statMonth)+" supprimé.");}
   };
+}
+
+/* ---------- bilan du mois : pages à feuilleter, PDF, PowerPoint, publication ---------- */
+// Le client voit les bilans publiés ; l'agence voit tous les mois saisis, publiés ou en brouillon.
+const isPub=k=>!!(stats[k]&&stats[k].pub&&stats[k].pub.at);
+const bilanMonths=()=>statKeys().filter(k=>canManage||isPub(k));
+const monthWord=k=>(MONTHS_FULL[+k.slice(5)-1]||"")+" "+k.slice(0,4); // « novembre 2026 »
+const cap1=s=>s?s[0].toUpperCase()+s.slice(1):s;
+function bilansHtml(){
+  const ks=bilanMonths().reverse();
+  if(!ks.length)return"";
+  return `<section class="bilans" aria-labelledby="blTitle"><div class="bl-head"><h3 id="blTitle">Bilans <em>du mois</em></h3><p class="hint">${canManage?"Ouvre un mois pour voir son bilan, le télécharger en PDF ou en PowerPoint, et le publier pour le client.":"Le bilan de chaque mois, à feuilleter ou à télécharger en PDF."}</p></div>
+    <ul class="bl-list">${ks.map(k=>`<li><button class="bl" type="button" data-bilan="${k}"><span class="m">${esc(monthName(k))}</span>${canManage?`<span class="st${isPub(k)?" on":""}">${isPub(k)?"Publié":"Brouillon"}</span>`:'<span class="st">Voir</span>'}</button></li>`).join("")}</ul></section>`;
+}
+function bilanData(k){
+  const keys=statKeys(), i=keys.indexOf(k), e=stats[k]||{}, prev=i>0?keys[i-1]:null;
+  const kpis=MK.filter(m=>hasStat(k,m)).map(m=>{const v=e[m], p=prev&&hasStat(prev,m)?stats[prev][m]:null;return Object.assign({m,label:M[m],v},evo(v,p,prev));});
+  const win=keys.filter(x=>x<=k&&x>addMonths(k,-12));
+  const series=MK.map(m=>({m,label:M[m],pts:win.filter(x=>hasStat(x,m)).map(x=>({k:x,v:stats[x][m]}))})).filter(s=>s.pts.length>1&&s.pts[s.pts.length-1].k===k).slice(0,4);
+  const list=posts().filter(t=>monthOf(t)===k).sort(byDate);
+  const fmt={carousel:0,reel:0,single:0}; list.forEach(t=>{const f=formatOf(t);if(f in fmt)fmt[f]++;});
+  const sdays=new Set(stories().filter(t=>monthOf(t)===k).map(t=>t.date)).size;
+  const top=(Array.isArray(e.top)?e.top:[]).map(x=>({t:tiles.find(y=>String(y.id)===String(x.id)),txt:String(x.txt||"")})).filter(x=>x.t);
+  return {k,e,prev,kpis,series,list,fmt,sdays,top,note:String(e.note||"").trim(),next:String(e.next||"").trim(),pub:e.pub&&e.pub.at?e.pub:null};
+}
+// Les pages du bilan, dans l'ordre : la même liste sert à l'écran, au PDF et au PowerPoint.
+function bilanPlan(d){
+  return ["cover","kpis",d.series.length&&"evo",(d.list.length||d.sdays)&&"pubs",d.top.length&&"top",(d.note||d.next)&&"words"].filter(Boolean);
+}
+const WORDS_TITLE=d=>d.note&&d.next?["Ce qu'on retient,","et la suite"]:d.note?["Le mot","de l'agence"]:["Et le mois","prochain"];
+const PLUR={carousel:["carrousel","carrousels"],reel:["reel","reels"],single:["post simple","posts simples"]};
+function pubCounts(d){
+  const c=[];
+  if(d.list.length)c.push([d.list.length,d.list.length>1?"posts au programme":"post au programme"]);
+  Object.keys(PLUR).forEach(f=>{if(d.fmt[f])c.push([d.fmt[f],PLUR[f][d.fmt[f]>1?1:0]]);});
+  if(d.sdays)c.push([d.sdays,d.sdays>1?"jours de stories":"jour de stories"]);
+  return c;
+}
+const idxOf=k=>{const [y,m]=k.split("-").map(Number);return y*12+m-1;};
+function miniChart(s){
+  const W=420,H=150,L=44,R=60,T=10,B=24, pts=s.pts, i0=idxOf(pts[0].k), i1=idxOf(pts[pts.length-1].k);
+  const vals=pts.map(p=>p.v), vmin=Math.min(...vals), vmax=Math.max(...vals);
+  const zero=vmin>=0&&(vmax-vmin)>vmax*0.5;
+  let lo=zero?0:vmin-(vmax-vmin||Math.abs(vmax)||1)*0.15; if(vmin>=0&&lo<0)lo=0;
+  const ticks=niceTicks(lo,vmax,3), y0=ticks[0], y1=ticks[ticks.length-1];
+  const X=i=>L+(i-i0)/(i1-i0||1)*(W-L-R), Y=v=>T+(1-(v-y0)/(y1-y0||1))*(H-T-B);
+  const line=pts.map((p,j)=>(j?"L":"M")+X(idxOf(p.k)).toFixed(1)+" "+Y(p.v).toFixed(1)).join(" ");
+  const area=y0===0?line+` L${X(i1).toFixed(1)} ${Y(0).toFixed(1)} L${X(i0).toFixed(1)} ${Y(0).toFixed(1)} Z`:"";
+  const step=pts.length>8?3:pts.length>5?2:1, last=pts.length-1;
+  const xl=pts.map((p,j)=>(j===last||(j%step===0&&last-j>=step))?`<text x="${X(idxOf(p.k)).toFixed(1)}" y="${H-6}" text-anchor="middle">${esc(MONTHS[idxOf(p.k)%12])}</text>`:"").join("");
+  const grid=ticks.map(t=>`<line x1="${L}" x2="${W-R}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}" class="g"/><text x="${L-7}" y="${Y(t).toFixed(1)}" text-anchor="end" dominant-baseline="middle">${esc(axisNum(t))}</text>`).join("");
+  const lp=pts[last], lx=X(idxOf(lp.k)), ly=Y(lp.v);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(s.label+" : "+pts.map(p=>monthName(p.k)+" "+full(p.v)).join(", "))}">${grid}${xl}${area?`<path d="${area}" class="a"/>`:""}<path d="${line}" class="l"/><circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="4" class="p"/><text class="e" x="${(lx+9).toFixed(1)}" y="${ly.toFixed(1)}" dominant-baseline="middle">${esc(num(lp.v))}</text></svg>`;
+}
+const FMTICON=t=>{const f=formatOf(t);return f==="reel"||f==="carousel"?`<i class="f">${SVG[f]}</i>`:"";};
+function bilanSlides(d){
+  const name=BOOT.feedName||"", mw=monthWord(d.k), plan=bilanPlan(d), n=plan.length;
+  const head=(eye,a,b,sub)=>`<header class="s-top"><p class="s-eye">${esc(eye)}</p><h3 class="s-h">${esc(a)} <em>${esc(b)}</em></h3>${sub?`<p class="s-sub">${esc(sub)}</p>`:""}</header>`;
+  const pic=(t,cls)=>{const u=thumbUrl(t.media);return u?`<img src="${esc(u)}" alt="" decoding="async">`:`<span class="ni">${esc(t.subject)}</span>`;};
+  const page={
+    cover:()=>`${BOOT.logo?`<img class="s-logo" src="${esc(BOOT.logo)}" alt="${esc(AGENCY)}">`:`<p class="s-brand">${esc(AGENCY)}</p>`}<div class="s-cv"><p class="s-eye">Bilan du mois</p><h2 class="s-big">${esc(cap1(MONTHS_FULL[+d.k.slice(5)-1]))} <em>${esc(d.k.slice(0,4))}</em></h2><p class="s-client">${esc(name)}</p></div><p class="s-by">Préparé par ${esc(AGENCY)}${d.pub?" · publié le "+esc(dayLong(d.pub.at)):""}</p>`,
+    kpis:()=>head("Les chiffres","Le mois","en chiffres",d.prev?"Comparés à "+monthName(d.prev).toLowerCase()+".":"Premier mois suivi : les comparaisons arrivent le mois prochain.")
+      +`<div class="s-kpis" style="--c:${Math.min(4,d.kpis.length)}">${d.kpis.map(x=>`<div class="s-kpi"><b>${esc(num(x.v))}</b><span class="l">${esc(x.label.toLowerCase())}</span><span class="d${x.cls?" "+x.cls:""}">${esc(x.txt)}</span></div>`).join("")}</div>`,
+    evo:()=>{const a=d.series.map(s=>s.pts[0].k).sort()[0], c=d.series.length;
+      return head("L'évolution","Mois après","mois","De "+monthName(a).toLowerCase()+" à "+monthName(d.k).toLowerCase()+".")
+      +`<div class="s-charts" style="--c:${c===3?3:Math.min(2,c)}">${d.series.map(s=>`<figure class="s-chart"><figcaption>${esc(s.label)}</figcaption>${miniChart(s)}</figure>`).join("")}</div>`;},
+    pubs:()=>{const L=d.list, more=L.length>12, shown=more?L.slice(0,11):L;
+      return head("Les publications","Le mois","en publications","")
+      +`<div class="s-pubwrap${L.length?"":" solo"}"><ul class="s-counts">${pubCounts(d).map(([v,w])=>`<li><b>${v}</b> ${esc(w)}</li>`).join("")}</ul>`
+      +(L.length?`<div class="s-thumbs" style="--c:${L.length>4?6:4}">${shown.map(t=>`<figure class="s-th">${pic(t)}${FMTICON(t)}<figcaption>${esc(label(t.date))}</figcaption></figure>`).join("")}${more?`<figure class="s-th more"><span>+${L.length-11}</span></figure>`:""}</div>`:"")+`</div>`;},
+    top:()=>head("À la une","Ce qui a","marché","")
+      +`<div class="s-tops" style="--c:${d.top.length}">${d.top.map((x,i)=>`<article class="s-tp"><div class="im">${pic(x.t)}<span class="rk">${pad(i+1)}</span></div><h4>${esc(x.t.subject)}</h4><p class="dt">${esc(longLabel(x.t.date))}${FMT[formatOf(x.t)]?" · "+esc(FMT[formatOf(x.t)]):""}</p>${x.txt?`<p class="why">${esc(x.txt)}</p>`:""}</article>`).join("")}</div>`,
+    words:()=>{const [a,b]=WORDS_TITLE(d);
+      return head("Et maintenant",a,b,"")+`<div class="s-cols${d.note&&d.next?"":" one"}">${d.note?`<div class="s-card blue"><p class="s-eye">Ce qu'on retient</p><div class="fit">${esc(d.note)}</div></div>`:""}${d.next?`<div class="s-card"><p class="s-eye">Le mois prochain</p><div class="fit">${esc(d.next)}</div></div>`:""}</div>`;}
+  };
+  return plan.map((p,i)=>`<section class="slide sl-${p}" aria-label="Page ${i+1} sur ${n}">${page[p]()}${i?`<footer class="s-foot"><span>${esc(name)} · Bilan de ${esc(mw)}</span><span>${esc(AGENCY)} · ${i+1}/${n}</span></footer>`:""}</section>`).join("");
+}
+// Un texte long réduit sa taille pour tenir dans sa page (au format présentation seulement).
+function fitText(scope){
+  if(!scope)return;
+  scope.querySelectorAll(".fit").forEach(el=>{el.style.fontSize="";let k=1;while(el.scrollHeight>el.clientHeight+1&&k>0.6){k-=0.05;el.style.fontSize=k.toFixed(2)+"em";}});
+}
+
+let bilanKey=null, bilanSig="", bNotify=true, bCopy=false;
+function openBilan(k){
+  if(!bilanMonths().includes(k))return;
+  bilanKey=k; bilanSig="";
+  const dlg=$("bilanDlg"); renderBilan(true);
+  if(!dlg.open)dlg.showModal();
+  dlg.scrollTop=0; fitText($("deck"));
+}
+function bilanHead(d){
+  const p=d.pub;
+  let h=`<div class="b-head"><div><p class="eyebrow">bilan du mois · ${esc(BOOT.feedName||"")}</p><h2 id="bilanTitle">Bilan de <em>${esc(monthWord(d.k))}</em></h2></div>
+    <div class="b-tools"><button class="btn" id="bPdf" type="button">Télécharger en PDF</button>${canManage?'<button class="btn ghost" id="bPptx" type="button">Exporter en PowerPoint</button>':""}</div></div>`;
+  if(!canManage)return h+(p?`<p class="b-when">Mis en ligne le ${esc(dayLong(p.at))} par ${esc(AGENCY)}.</p>`:"");
+  const edit='<button class="linkbtn" id="bEdit" type="button">Modifier ce mois</button>';
+  if(!p)return h+`<div class="b-pub"><p><span class="tag">Brouillon</span> Le client ne voit pas encore ce bilan.</p><div class="b-act"><label class="ck"><input type="checkbox" id="bNotify"${bNotify?" checked":""}> Prévenir le client par e-mail</label><label class="ck"><input type="checkbox" id="bCopy"${bCopy?" checked":""}> M'envoyer une copie</label><button class="btn vert sm" id="bPublish" type="button">Publier le bilan</button>${edit}</div></div>`;
+  const sent=p.sent?`E-mail envoyé à ${p.sent} personne${p.sent>1?"s":""} le ${esc(when(p.mail))}.`:"Aucun e-mail envoyé.";
+  return h+`<div class="b-pub on"><p><span class="tag on">Publié</span> le ${esc(dayLong(p.at))}${p.by?" par "+esc(p.by):""}. ${sent}</p><div class="b-act"><label class="ck"><input type="checkbox" id="bCopy"${bCopy?" checked":""}> M'envoyer une copie</label><button class="btn ghost sm" id="bResend" type="button">${p.sent?"Renvoyer l'e-mail":"Envoyer l'e-mail au client"}</button><button class="btn danger sm" id="bUnpub" type="button">Retirer la publication</button>${edit}</div></div>`;
+}
+function renderBilan(force){
+  const dlg=$("bilanDlg"); if(!dlg||!bilanKey)return;
+  if(!bilanMonths().includes(bilanKey)){if(dlg.open)dlg.close();return;}
+  const d=bilanData(bilanKey);
+  const sig=JSON.stringify([d.e,d.prev&&stats[d.prev],d.series,d.list.map(t=>[t.id,t.date,t.subject,thumbUrl(t.media),formatOf(t)]),d.sdays,d.top.map(x=>[x.t.id,x.t.date,x.t.subject,thumbUrl(x.t.media)])]);
+  if(!force&&sig===bilanSig)return;
+  bilanSig=sig;
+  const y=dlg.scrollTop;
+  $("bilan").innerHTML=bilanHead(d)+`<div class="deck" id="deck">${bilanSlides(d)}</div>`;
+  wireBilan(d);
+  dlg.scrollTop=y;
+  if(dlg.open)fitText($("deck"));
+}
+function wireBilan(d){
+  $("bPdf").onclick=()=>printBilan(d);
+  const pp=$("bPptx"); if(pp)pp.onclick=()=>pptxBilan(d,pp);
+  const n=$("bNotify"); if(n)n.onchange=()=>{bNotify=n.checked;disarm();};
+  const c=$("bCopy"); if(c)c.onchange=()=>{bCopy=c.checked;};
+  const ed=$("bEdit"); if(ed)ed.onclick=()=>{
+    $("bilanDlg").close(); statMonth=d.k; statDraft=null; panelOpen=true; renderStats();
+    const p=$("statPanel"); if(p){p.scrollIntoView({block:"start",behavior:reduceMotion()?"auto":"smooth"});const f=p.querySelector("[data-metric]");if(f)f.focus({preventScroll:true});}
+  };
+  // Publier, renvoyer, retirer : un second clic confirme.
+  const arm=(b,txt,kind)=>{if(b)b.onclick=()=>{if(b.dataset.armed!=="1"){disarm();b.dataset.armed="1";b.dataset.label=b.textContent;b.textContent=typeof txt==="function"?txt():txt;return;}publishBilan(kind);};};
+  arm($("bPublish"),()=>bNotify?"Confirmer : publier et prévenir":"Confirmer la publication","pub");
+  arm($("bResend"),"Confirmer l'envoi","resend");
+  arm($("bUnpub"),"Confirmer le retrait","unpub");
+}
+function disarm(){$$("#bilan [data-armed='1']").forEach(b=>{b.dataset.armed="";b.textContent=b.dataset.label||b.textContent;});}
+async function publishBilan(kind){
+  const k=bilanKey, body={month:k};
+  if(kind==="unpub")body.unpublish=true; else{body.notify=kind==="resend"||bNotify;body.copy=bCopy;}
+  $$("#bilan .b-act button").forEach(x=>x.disabled=true);
+  const res=await write(()=>api("feeds/"+ID+"/stats/publish",{body}));
+  if(!res||!res.stats){renderBilan(true);return;}
+  stats=obj(res.stats); renderStats(); renderBilan(true);
+  if(kind==="unpub")return setStatus("Bilan de "+monthWord(k)+" retiré : le client ne le voit plus.");
+  const sent=res.sent||0;
+  let m=kind==="pub"?"Bilan publié ✓ ":"";
+  if(body.notify&&sent)m+="E-mail envoyé à "+sent+" personne"+(sent>1?"s":"")+". ";
+  else if(!body.notify)m+="Le client le voit dans son espace. ";
+  if(res.warn)m+=res.warn;
+  setStatus(m.trim(),!!res.warn);
+}
+// La fenêtre du bilan n'existe que si l'onglet Statistiques est activé pour cet espace.
+if($("bilanDlg")){
+  $("bilanClose").onclick=()=>$("bilanDlg").close();
+  $("bilanDlg").addEventListener("click",e=>{if(e.target===$("bilanDlg"))$("bilanDlg").close();});
+}
+window.addEventListener("resize",()=>{clearTimeout(resizeT);resizeT=setTimeout(()=>{if($("bilanDlg")&&$("bilanDlg").open)fitText($("deck"));if(current==="stats")drawChart();},150);});
+
+/* PDF : une page par diapositive, au format 16:9, dans une fenêtre à part que le navigateur imprime ou enregistre en PDF. */
+const fileBase=d=>("Bilan "+monthWord(d.k)+" "+(BOOT.feedName||"")).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\w]+/g,"-").replace(/^-+|-+$/g,"");
+function bilanDoc(d){
+  const st=(root.querySelector("style")||{}).textContent||"";
+  const vars=(((st.match(/:host\{([\s\S]*?)\}/)||[])[1]||"").match(/--[\w-]+:[^;]+/g)||[]).join(";");
+  const a=st.indexOf("/* bilan:start */"), b=st.indexOf("/* bilan:end */");
+  const F=String(BOOT.assets||"")+"fonts/", title="Bilan "+monthWord(d.k)+" - "+(BOOT.feedName||"");
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>
+@font-face{font-family:"FC Inter Tight";font-style:normal;font-weight:100 900;src:url("${F}inter-tight.woff2") format("woff2")}
+@font-face{font-family:"FC Instrument Serif";font-style:italic;font-weight:400;src:url("${F}instrument-serif-italic.woff2") format("woff2")}
+@font-face{font-family:"FC JetBrains Mono";font-style:normal;font-weight:400;src:url("${F}jetbrains-mono.woff2") format("woff2")}
+:root{${vars}}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;background:#DCD9D0;color:var(--ink);font:16px/1.5 var(--sans);-webkit-font-smoothing:antialiased;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+${a>=0&&b>a?st.slice(a,b):""}
+.pbar{position:sticky;top:0;z-index:5;display:flex;gap:10px 18px;align-items:center;justify-content:center;flex-wrap:wrap;padding:12px 16px;background:var(--ink);color:var(--bg);font:14px/1.3 var(--sans)}
+.pbar button{font:12px/1 var(--mono);text-transform:uppercase;letter-spacing:.07em;padding:12px 18px;border-radius:999px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.print .deck{width:297mm;margin:0 auto;padding:10mm 0;gap:10mm}
+.print .slide{width:297mm;height:167mm;font-size:3.7125mm;aspect-ratio:auto;border-radius:0;border:0;box-shadow:0 10px 30px -12px rgba(0,0,0,.3)}
+@page{size:297mm 167.0625mm;margin:0}
+@media print{html,body{background:none}.pbar{display:none}.print .deck{padding:0;gap:0;margin:0}.print .slide{box-shadow:none;break-inside:avoid}.print .slide:not(:last-child){break-after:page}}
+</style></head><body class="print"><div class="pbar"><span>Choisissez « Enregistrer au format PDF » comme imprimante.</span><button type="button" id="pp">Enregistrer en PDF</button></div><div class="deck">${bilanSlides(d)}</div></body></html>`;
+}
+function printBilan(d){
+  const w=window.open("","_blank");
+  if(!w){setStatus("Le navigateur a bloqué la fenêtre du PDF : autorisez les fenêtres pour ce site, puis recommencez.",true);return;}
+  const doc=w.document; doc.open(); doc.write(bilanDoc(d)); doc.close();
+  const go=()=>{try{w.focus();w.print();}catch(e){}};
+  doc.getElementById("pp").addEventListener("click",go);
+  void doc.body.offsetHeight;
+  const fonts=doc.fonts?Promise.all(['700 16px "FC Inter Tight"','italic 16px "FC Instrument Serif"','16px "FC JetBrains Mono"'].map(f=>doc.fonts.load(f).catch(()=>{}))):Promise.resolve();
+  const imgs=[...doc.images].map(i=>i.complete?null:new Promise(r=>{i.addEventListener("load",r);i.addEventListener("error",r);})).filter(Boolean);
+  Promise.race([Promise.all([fonts,...imgs]),new Promise(r=>setTimeout(r,8000))]).then(()=>{fitText(doc.querySelector(".deck"));w.__ready=true;setTimeout(go,200);});
+}
+
+/* PowerPoint : PptxGenJS (licence MIT), chargé seulement quand l'agence exporte. Les courbes restent modifiables. */
+let pptxLib=null;
+function loadPptx(){
+  if(window.PptxGenJS)return Promise.resolve(window.PptxGenJS);
+  if(!pptxLib)pptxLib=new Promise((res,rej)=>{
+    const s=document.createElement("script"); s.src=String(BOOT.assets||"")+"vendor/pptxgen.bundle.js?ver="+encodeURIComponent(BOOT.ver||"");
+    s.onload=()=>window.PptxGenJS?res(window.PptxGenJS):rej(new Error("pptx"));
+    s.onerror=()=>{pptxLib=null;rej(new Error("pptx"));};
+    document.head.appendChild(s);
+  });
+  return pptxLib;
+}
+// Une image du site recadrée (ratio largeur/hauteur) et réduite, pour la glisser dans le fichier.
+function imgData(url,ratio,logo){
+  return new Promise(res=>{
+    if(!url)return res(null);
+    const im=new Image();
+    im.onload=()=>{try{
+      let sw=im.naturalWidth, sh=im.naturalHeight, sx=0, sy=0; if(!sw||!sh)return res(null);
+      if(ratio){if(sw/sh>ratio){const nw=sh*ratio;sx=(sw-nw)/2;sw=nw;}else{const nh=sw/ratio;sy=(sh-nh)/2;sh=nh;}}
+      const k=Math.min(1,(logo?700:900)/Math.max(sw,sh)), W=Math.max(1,Math.round(sw*k)), H=Math.max(1,Math.round(sh*k));
+      const c=document.createElement("canvas"); c.width=W; c.height=H; const x=c.getContext("2d");
+      if(logo)x.filter="brightness(0)"; else{x.fillStyle="#ECE9E0";x.fillRect(0,0,W,H);}
+      x.drawImage(im,sx,sy,sw,sh,0,0,W,H);
+      res({data:c.toDataURL(logo?"image/png":"image/jpeg",.86),w:W,h:H});
+    }catch(e){res(null);}};
+    im.onerror=()=>res(null);
+    im.src=url;
+  });
+}
+async function pptxBilan(d,btn){
+  const lab=btn.textContent; btn.disabled=true; btn.textContent="Préparation…";
+  try{
+    const [P,imgs]=await Promise.all([loadPptx(),(async()=>{
+      const want=[];
+      if(BOOT.logo)want.push(["logo",BOOT.logo,null,true]);
+      d.list.slice(0,12).forEach(t=>want.push(["l"+t.id,thumbUrl(t.media),3/4]));
+      d.top.forEach(x=>want.push(["t"+x.t.id,thumbUrl(x.t.media),1]));
+      const out={}; (await Promise.all(want.map(w=>imgData(w[1],w[2],w[3])))).forEach((r,i)=>{out[want[i][0]]=r;});
+      return out;
+    })()]);
+    const p=new P(); p.layout="LAYOUT_WIDE"; p.author=AGENCY; p.company=AGENCY; p.title="Bilan "+monthWord(d.k)+" - "+(BOOT.feedName||"");
+    const INK="141414",MUTED="5E5B54",BG="F5F3EC",PAPER="FFFFFF",BLUE="D5DCEF",COBALT="2E44B5",LINE="DDDAD1",SOFT="ECE9E0";
+    const SANS="Inter Tight",SERIF="Instrument Serif",MONO="JetBrains Mono";
+    const name=BOOT.feedName||"", mw=monthWord(d.k), plan=bilanPlan(d), n=plan.length;
+    const T=(s,text,o)=>s.addText(text,Object.assign({margin:0,valign:"top",color:INK,fontFace:SANS},o));
+    const card=(s,x,y,w,h,fill)=>s.addShape(p.ShapeType.roundRect,{x,y,w,h,rectRadius:.14,fill:{color:fill||PAPER},line:{color:fill&&fill!==PAPER?fill:LINE,width:.75}});
+    const eye=(s,t,x,y,w,o)=>T(s,t.toUpperCase(),Object.assign({x,y,w:w||12,h:.3,fontFace:MONO,fontSize:11,charSpacing:1},o));
+    const head=(s,e,a,b,sub)=>{eye(s,e,.6,.5);T(s,[{text:a+" ",options:{bold:true}},{text:b,options:{fontFace:SERIF,italic:true}}],{x:.6,y:.82,w:12.1,h:.75,fontSize:36});if(sub)T(s,sub,{x:.6,y:1.6,w:12,h:.35,fontSize:14,color:MUTED});};
+    const img=(s,key,x,y,w,h,fallback)=>{const r=imgs[key];if(r)s.addImage({data:r.data,x,y,w,h,rounding:false});else{s.addShape(p.ShapeType.rect,{x,y,w,h,fill:{color:SOFT},line:{color:SOFT}});T(s,fallback||"",{x:x+.08,y:y+h-.6,w:w-.16,h:.52,fontSize:9,color:MUTED,valign:"bottom"});}};
+    const textSize=len=>len>1400?10:len>900?11:len>600?12:len>350?13.5:15;
+    const build={
+      cover:s=>{
+        s.background={color:BLUE};
+        const lg=imgs.logo; if(lg){const h=.45, w=Math.min(3,h*lg.w/lg.h);s.addImage({data:lg.data,x:.6,y:.55,w,h});}else T(s,AGENCY,{x:.6,y:.55,w:8,h:.45,fontSize:21,bold:true,charSpacing:-.5});
+        eye(s,"Bilan du mois",.6,2.45);
+        T(s,[{text:cap1(MONTHS_FULL[+d.k.slice(5)-1])+" ",options:{bold:true}},{text:d.k.slice(0,4),options:{fontFace:SERIF,italic:true}}],{x:.6,y:2.8,w:12.2,h:1.6,fontSize:100,charSpacing:-4});
+        T(s,name,{x:.6,y:4.55,w:12,h:.55,fontSize:26,bold:true});
+        eye(s,"Préparé par "+AGENCY+(d.pub?" · publié le "+dayLong(d.pub.at):""),.6,6.6);
+      },
+      kpis:s=>{
+        head(s,"Les chiffres","Le mois","en chiffres",d.prev?"Comparés à "+monthName(d.prev).toLowerCase()+".":"Premier mois suivi : les comparaisons arrivent le mois prochain.");
+        const c=Math.min(4,d.kpis.length), g=.25, w=(12.13-(c-1)*g)/c, h=2.1;
+        d.kpis.forEach((k,i)=>{const x=.6+(i%c)*(w+g), y=2.25+Math.floor(i/c)*(h+g);
+          card(s,x,y,w,h);
+          T(s,num(k.v),{x:x+.25,y:y+.25,w:w-.5,h:.8,fontSize:40,bold:true,charSpacing:-1.5});
+          T(s,k.label.toLowerCase(),{x:x+.25,y:y+1.08,w:w-.5,h:.42,fontSize:18,fontFace:SERIF,italic:true});
+          T(s,k.txt.toUpperCase(),{x:x+.25,y:y+1.55,w:w-.5,h:.3,fontSize:9.5,fontFace:MONO,color:k.cls==="up"?"355E2B":k.cls==="down"?"9A4324":MUTED});
+        });
+      },
+      evo:s=>{
+        const a=d.series.map(x=>x.pts[0].k).sort()[0], c=d.series.length, cols=c===3?3:Math.min(2,c), rows=Math.ceil(c/cols), g=.25;
+        head(s,"L'évolution","Mois après","mois","De "+monthName(a).toLowerCase()+" à "+monthName(d.k).toLowerCase()+".");
+        const w=(12.13-(cols-1)*g)/cols, h=(4.55-(rows-1)*g)/rows;
+        d.series.forEach((sr,i)=>{const x=.6+(i%cols)*(w+g), y=2.2+Math.floor(i/cols)*(h+g);
+          card(s,x,y,w,h);
+          T(s,sr.label.toUpperCase(),{x:x+.25,y:y+.2,w:w-1.9,h:.3,fontSize:10,fontFace:MONO,color:MUTED});
+          T(s,num(sr.pts[sr.pts.length-1].v),{x:x+w-1.75,y:y+.13,w:1.5,h:.4,fontSize:18,bold:true,align:"right"});
+          const vals=sr.pts.map(q=>q.v), lo=Math.min(...vals), hi=Math.max(...vals), zero=lo>=0&&(hi-lo)>hi*0.5;
+          let l0=zero?0:lo-(hi-lo||Math.abs(hi)||1)*0.15; if(lo>=0&&l0<0)l0=0;
+          const tk=niceTicks(l0,hi,3);
+          s.addChart(p.ChartType.line,[{name:sr.label,labels:sr.pts.map(q=>MONTHS[idxOf(q.k)%12]),values:vals}],{
+            x:x+.12,y:y+.6,w:w-.3,h:h-.72,chartColors:[COBALT],lineSize:2,lineDataSymbol:"circle",lineDataSymbolSize:5,showLegend:false,showTitle:false,
+            valAxisMinVal:tk[0],valAxisMaxVal:tk[tk.length-1],valAxisMajorUnit:tk.length>1?tk[1]-tk[0]:undefined,valAxisLabelFormatCode:"#,##0",
+            valAxisLabelFontSize:9,catAxisLabelFontSize:9,valAxisLabelColor:MUTED,catAxisLabelColor:MUTED,valAxisLabelFontFace:SANS,catAxisLabelFontFace:SANS,
+            valGridLine:{color:"E6E3DB",size:.5},catGridLine:{style:"none"},valAxisLineShow:false,catAxisLineColor:LINE});
+        });
+      },
+      pubs:s=>{
+        head(s,"Les publications","Le mois","en publications","");
+        const cs=pubCounts(d), L=d.list, more=L.length>12, shown=more?L.slice(0,11):L;
+        T(s,cs.flatMap(([v,w],i)=>[{text:String(v)+" ",options:{bold:true,fontSize:30,breakLine:false}},{text:w,options:{fontFace:SERIF,italic:true,fontSize:17,breakLine:i<cs.length-1}}]),{x:.6,y:2.2,w:3.6,h:4.4,valign:"middle",lineSpacingMultiple:1.05,paraSpaceAfter:8});
+        if(!L.length)return;
+        const cols=L.length>4?6:4, rows=Math.ceil(Math.min(12,L.length)/cols), g=.18, X0=4.6, AW=8.13, AH=4.5;
+        const cw=Math.min((AW-(cols-1)*g)/cols,((AH-(rows-1)*g)/rows-.28)*.75), ch=cw/.75;
+        shown.forEach((t,i)=>{const x=X0+(i%cols)*(cw+g), y=2.15+Math.floor(i/cols)*(ch+.28+g);
+          img(s,"l"+t.id,x,y,cw,ch,t.subject);
+          T(s,label(t.date).toUpperCase(),{x,y:y+ch+.05,w:cw,h:.2,fontSize:7.5,fontFace:MONO,color:MUTED});
+        });
+        if(more){const i=11, x=X0+(i%cols)*(cw+g), y=2.15+Math.floor(i/cols)*(ch+.28+g);
+          s.addShape(p.ShapeType.rect,{x,y,w:cw,h:ch,fill:{color:BG},line:{color:"B9B6AE",dashType:"dash",width:.75}});
+          T(s,"+"+(L.length-11),{x,y,w:cw,h:ch,fontSize:20,bold:true,align:"center",valign:"middle"});}
+      },
+      top:s=>{
+        head(s,"À la une","Ce qui a","marché","");
+        const c=d.top.length, g=.45, w=Math.min(3.25,(12.13-(c-1)*g)/c), x0=.6+(12.13-(c*w+(c-1)*g))/2;
+        d.top.forEach((it,i)=>{const x=x0+i*(w+g), y=1.85;
+          img(s,"t"+it.t.id,x,y,w,w,it.t.subject);
+          s.addShape(p.ShapeType.roundRect,{x:x+.12,y:y+.12,w:.5,h:.26,rectRadius:.13,fill:{color:PAPER},line:{color:PAPER}});
+          T(s,pad(i+1),{x:x+.12,y:y+.12,w:.5,h:.26,fontSize:9,fontFace:MONO,align:"center",valign:"middle"});
+          T(s,it.t.subject,{x,y:y+w+.12,w,h:.34,fontSize:14,bold:true});
+          T(s,(longLabel(it.t.date)+(FMT[formatOf(it.t)]?" · "+FMT[formatOf(it.t)]:"")).toUpperCase(),{x,y:y+w+.47,w,h:.22,fontSize:8,fontFace:MONO,color:MUTED});
+          if(it.txt)T(s,it.txt,{x,y:y+w+.75,w,h:6.85-(y+w+.75),fontSize:13,fontFace:SERIF,italic:true});
+        });
+      },
+      words:s=>{
+        const [a,b]=WORDS_TITLE(d); head(s,"Et maintenant",a,b,"");
+        const both=d.note&&d.next, w=both?(12.13-.3)/2:12.13, y=1.9, parts=[];
+        if(d.note)parts.push(["Ce qu'on retient",d.note,BLUE]); if(d.next)parts.push(["Le mois prochain",d.next,PAPER]);
+        // Hauteur des cartes : ajustée au texte le plus long (estimation), sans dépasser la page.
+        const lines=txt=>{const fs=textSize(txt.length), cpl=Math.max(10,Math.floor((w-.6)*144/fs));return txt.split("\n").reduce((a,l)=>a+Math.max(1,Math.ceil(l.length/cpl)),0)*fs*1.38/72;};
+        const h=Math.min(4.75,Math.max(1.7,.95+Math.max(...parts.map(q=>lines(q[1])))+.2));
+        parts.forEach(([e,txt,fill],i)=>{const x=.6+i*(w+.3);
+          card(s,x,y,w,h,fill); eye(s,e,x+.3,y+.28,w-.6,{fontSize:10});
+          T(s,txt,{x:x+.3,y:y+.7,w:w-.6,h:h-.95,fontSize:textSize(txt.length),lineSpacingMultiple:1.15,fit:"shrink"});
+        });
+      }
+    };
+    plan.forEach((k,i)=>{
+      const s=p.addSlide(); s.background={color:BG};
+      build[k](s);
+      if(i){T(s,(name+" · Bilan de "+mw).toUpperCase(),{x:.6,y:6.98,w:8,h:.25,fontSize:8.5,fontFace:MONO,color:MUTED});
+        T(s,(AGENCY+" · "+(i+1)+"/"+n).toUpperCase(),{x:8.73,y:6.98,w:4,h:.25,fontSize:8.5,fontFace:MONO,color:MUTED,align:"right"});}
+    });
+    await p.writeFile({fileName:fileBase(d)+".pptx"});
+    setStatus("Présentation téléchargée ✓ Elle s'ouvre dans PowerPoint et Keynote, et s'importe dans Google Slides ou Canva.");
+  }catch(e){
+    setStatus("La présentation n'a pas pu être créée. Réessaie dans un instant.",true);
+  }finally{btn.disabled=false;btn.textContent=lab;}
 }
 
 /* ---------- import Excel / CSV ---------- */
@@ -1844,4 +2224,8 @@ if(quiz){
 }
 renderTop(); applySettings(); wireFeed(); wireStories(); badges();
 show(initialTab(),false);
+if(askedBilan!==null&&current==="stats"){
+  if(askedBilan&&bilanMonths().includes(askedBilan))openBilan(askedBilan);
+  else setStatus("Ce bilan n'est plus en ligne. Vos statistiques sont ci-dessous.",true);
+}
 })();

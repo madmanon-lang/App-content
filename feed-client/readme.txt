@@ -2,10 +2,10 @@
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.5.4
+Stable tag: 2.6.0
 License: GPLv2 or later
 
-Espace client clair et épuré : questionnaire de démarrage, stratégie, calendrier, feed Instagram et stories à valider, programmation dans Metricool, statistiques.
+Espace client clair et épuré : questionnaire de démarrage, stratégie, calendrier, feed Instagram et stories à valider, programmation dans Metricool, statistiques et bilan du mois.
 
 == Description ==
 
@@ -20,6 +20,7 @@ Espace client clair et épuré : questionnaire de démarrage, stratégie, calend
 * Questionnaire de démarrage à remplir en plusieurs fois, avec enregistrement automatique.
 * Stratégie en PDF, lisible dans la page et téléchargeable. Les versions précédentes sont conservées.
 * Statistiques mensuelles : chiffres clés, évolution, courbe, tableau et commentaire du mois.
+* Bilan du mois, rempli à la main : 6 pages à feuilleter (chiffres, évolution sur 12 mois, posts du mois, posts à la une, mot de l'agence, mois prochain), à télécharger en PDF ou en PowerPoint, publié pour le client avec un e-mail qui ouvre directement son bilan.
 * E-mail récapitulatif à l'agence après chaque passage d'un client.
 * Rapide : page plein écran sans le thème, données incluses dans la page, polices hébergées avec l'extension, visuels réduits avant l'envoi.
 
@@ -38,8 +39,19 @@ Espace client clair et épuré : questionnaire de démarrage, stratégie, calend
 * Metricool : l'offre doit donner accès à l'API. Le jeton reste sur le site ; les clients ne voient ni le bouton ni la programmation.
 * Si les e-mails n'arrivent pas, installer une extension SMTP (par exemple WP Mail SMTP).
 * Les polices Inter Tight, Instrument Serif et JetBrains Mono sont sous licence SIL Open Font License (voir assets/fonts).
+* L'export PowerPoint utilise PptxGenJS 4.0.1 (licence MIT, voir assets/vendor), chargé seulement au moment de l'export.
+* Bilan du mois : pour une « Maison d'édition », cocher l'onglet Statistiques dans les réglages de l'espace.
 
 == Changelog ==
+
+= 2.6.0 =
+* Bilan du mois dans l'onglet Statistiques : couverture, chiffres du mois comparés au précédent, évolution sur 12 mois, posts du mois (nombre, formats, jours de stories, miniatures), posts à la une, mot de l'agence et mois prochain.
+* Saisie à la main : nouveaux champs « Le mois prochain » et « Posts à la une » (1 à 3 posts du mois, avec « Ce qui a marché »). Ce qui est tapé et pas encore enregistré est gardé quand l'onglet se met à jour.
+* PDF : une diapositive par page en 16:9, polices et couleurs de l'espace. PowerPoint (agence) : fichier .pptx avec courbes modifiables, pour PowerPoint, Keynote, Google Slides ou Canva.
+* Publication : brouillon jusqu'à publication ; e-mail à chaque compte client de l'espace (prénom, chiffres clés, mot de l'agence, bouton « Voir le bilan »), réponses vers l'agence, copie possible ; renvoi et retrait de la publication.
+* Lien direct vers un bilan (?fc_bilan=AAAA-MM), conservé à la connexion.
+* Le client ne reçoit le mois prochain et les posts à la une qu'une fois le bilan publié.
+* Les messages s'affichent au-dessus des fenêtres ouvertes (fiche, import, bilan) au lieu de rester derrière.
 
 = 2.5.4 =
 * Metricool : légende obligatoire pour programmer un post. Message d'erreur rouge dans la fiche (champ « Légende » entouré, curseur dedans), refus aussi côté serveur ; dans « Programmer les validés », les posts sans légende sont signalés et ne partent pas. Les stories ne sont pas concernées.

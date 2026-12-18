@@ -742,12 +742,33 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 			'questionnaire' => in_array( 'questionnaire', $tabs, true ) ? self::questionnaire_js( $meta['questionnaire'] ?? null ) : null,
 			// Un onglet masqué n'envoie pas ses données (ni dans la page, ni dans les mises à jour).
 			'docs'          => in_array( 'strategie', $tabs, true ) ? self::docs_js( $meta['docs'] ?? array() ) : array(),
-			'stats'         => (object) ( in_array( 'stats', $tabs, true ) && is_array( $meta['stats'] ?? null ) ? $meta['stats'] : array() ),
+			'stats'         => self::stats_js( in_array( 'stats', $tabs, true ) ? ( $meta['stats'] ?? null ) : null ),
 		);
 		foreach ( $reviews as $r ) {
 			$out['reviews']->{(string) $r->tile_id} = self::review_js( $r );
 		}
 		return $out;
+	}
+
+	/**
+	 * Statistiques du mois pour la page. Le client voit les chiffres et le mot de l'agence dès qu'ils sont enregistrés,
+	 * mais le reste du bilan (mois prochain, posts à la une) seulement une fois le bilan publié.
+	 */
+	public static function stats_js( $stats ) {
+		$stats = is_array( $stats ) ? $stats : array();
+		if ( ! current_user_can( 'fc_manage' ) ) {
+			foreach ( $stats as $k => $e ) {
+				if ( ! is_array( $e ) ) {
+					continue;
+				}
+				if ( empty( $e['pub'] ) ) {
+					unset( $stats[ $k ]['next'], $stats[ $k ]['top'] );
+				} else {
+					$stats[ $k ]['pub'] = array( 'at' => (int) ( $e['pub']['at'] ?? 0 ) ); // ni l'auteur ni les envois
+				}
+			}
+		}
+		return (object) $stats;
 	}
 
 	/** Un post pour la page. $slides : ses visuels s'ils sont déjà chargés (sinon une requête). */

@@ -129,6 +129,11 @@ class FC_Front {
 		if ( isset( $_GET['fc_feed'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			$url = add_query_arg( 'fc_feed', absint( $_GET['fc_feed'] ), $url ); // phpcs:ignore WordPress.Security.NonceVerification
 		}
+		// Lien « Voir le bilan » de l'e-mail : le mois à ouvrir, gardé si le client doit d'abord se connecter.
+		$bilan = isset( $_GET['fc_bilan'] ) ? sanitize_text_field( wp_unslash( $_GET['fc_bilan'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		if ( preg_match( '/^\d{4}-(0[1-9]|1[0-2])$/', $bilan ) ) {
+			$url = add_query_arg( 'fc_bilan', $bilan, $url );
+		}
 		return $url;
 	}
 
@@ -166,7 +171,7 @@ class FC_Front {
 			return self::card( '<p>' . esc_html( $c->get_error_message() ) . '</p>' );
 		}
 
-		$base = remove_query_arg( array( 'fc_feed', 'login' ), $here );
+		$base = remove_query_arg( array( 'fc_feed', 'login', 'fc_bilan' ), $here );
 		$boot = array(
 			'rest'     => esc_url_raw( rest_url( FC_REST::NS . '/' ) ),
 			'nonce'    => wp_create_nonce( 'wp_rest' ),
@@ -202,6 +207,8 @@ class FC_Front {
 			'maxUpload' => (int) wp_max_upload_size(),
 			'maxVideo'  => FC_REST::MAX_VIDEO,
 			'agency'    => FC_DB::agency_label(),
+			'assets'    => FC_URL . 'assets/', // polices du bilan imprimé, module PowerPoint chargé à la demande
+			'ver'       => FC_VERSION,
 			'logout'   => html_entity_decode( wp_logout_url( $base ) ), // l'adresse arrive en « &amp; », la page l'échappe elle-même
 			'admin'    => $manage ? admin_url( 'admin.php?page=feed-client&edit=' . $feed_id ) : null,
 			'site'     => $fullscreen ? array(

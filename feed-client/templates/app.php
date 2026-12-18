@@ -121,6 +121,12 @@ $has_story = in_array( 'story', wp_list_pluck( $boot['state']['tiles'], 'kind' )
   <button class="close" id="vboxClose" type="button" aria-label="Fermer la vidéo">×</button>
   <div class="vbox-in" id="vboxIn"></div>
 </dialog>
+<?php if ( in_array( 'stats', $tabs, true ) ) : ?>
+<dialog id="bilanDlg" class="bilan-dlg" aria-labelledby="bilanTitle">
+  <button class="close" id="bilanClose" type="button" aria-label="Fermer le bilan">×</button>
+  <div class="bilan" id="bilan"></div>
+</dialog>
+<?php endif; ?>
 <dialog id="impDlg" aria-labelledby="impTitle">
   <button class="close" id="impClose" type="button" aria-label="Fermer">×</button>
   <div class="imp" id="imp"></div>
