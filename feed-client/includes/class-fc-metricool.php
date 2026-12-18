@@ -19,6 +19,37 @@ class FC_Metricool {
 	const MAX_TEXT = 2200; // longueur maximale d'une légende Instagram.
 	const NOCAP    = 'Impossible de programmer : ce post n’a pas de légende. Écris-la dans le champ « Légende » de la fiche, puis programme-le.';
 
+	/**
+	 * Réseaux sur lesquels on programme depuis l'espace client, dans l'ordre d'affichage :
+	 * nom, story possible, visuels au plus (0 : pas de limite), vidéo mêlée à d'autres visuels possible, caractères au plus (0 : pas de limite).
+	 */
+	const NETS = array(
+		'instagram' => array( 'Instagram', true, 20, true, 2200 ),
+		'facebook'  => array( 'Facebook', true, 0, true, 0 ),
+		'tiktok'    => array( 'TikTok', false, 35, false, 2200 ),
+		'linkedin'  => array( 'LinkedIn', false, 20, false, 3000 ),
+		'threads'   => array( 'Threads', false, 20, true, 500 ),
+		'bluesky'   => array( 'Bluesky', false, 4, false, 300 ),
+		'twitter'   => array( 'X', false, 4, true, 0 ),
+	);
+
+	/** Réseaux qu'une marque peut avoir, mais qui demandent un réglage de plus dans Metricool (tableau Pinterest, titre YouTube…). */
+	const ELSEWHERE = array(
+		'pinterest' => 'Pinterest',
+		'youtube'   => 'YouTube',
+		'gmb'       => 'Google Business Profile',
+	);
+
+	/** Autres noms donnés aux réseaux dans les réponses de Metricool. */
+	const ALIAS = array(
+		'linkedincompany'   => 'linkedin',
+		'x'                 => 'twitter',
+		'googlemybusiness'  => 'gmb',
+		'facebookpageid'    => 'facebook',
+		'instagramusername' => 'instagram',
+		'instagrambusiness' => 'instagram',
+	);
+
 	/* ---------- réglages ---------- */
 
 	/** Adresse de l'API (filtre fc_metricool_api : utile pour les tests). */
@@ -49,19 +80,32 @@ class FC_Metricool {
 		return (string) apply_filters( 'fc_metricool_timezone', false !== strpos( $tz, '/' ) ? $tz : 'Europe/Paris' );
 	}
 
-	/** Marque Metricool et heure par défaut d'un espace. */
+	/**
+	 * Marque Metricool et heure par défaut d'un espace.
+	 * nets : réseaux connectés à la marque au dernier relevé (null : jamais relevé).
+	 * pick : réseaux cochés par défaut, pour les posts et pour les stories (null : pas encore choisi).
+	 */
 	public static function conf( $feed_id ) {
 		$m    = FC_DB::get_meta( (int) $feed_id, 'metricool', array() );
 		$m    = is_array( $m ) ? $m : array();
 		$time = self::clean_time( $m['time'] ?? '' );
+		$pick = isset( $m['pick'] ) && is_array( $m['pick'] ) ? $m['pick'] : array();
 		return array(
 			'blog'  => absint( $m['blog'] ?? 0 ),
 			'label' => (string) ( $m['label'] ?? '' ),
 			'time'  => $time ? $time : self::TIME,
+			'nets'  => isset( $m['nets'] ) && is_array( $m['nets'] ) ? self::known( $m['nets'] ) : null,
+			'pick'  => array(
+				'post'  => isset( $pick['post'] ) && is_array( $pick['post'] ) ? self::known( $pick['post'], false ) : null,
+				'story' => isset( $pick['story'] ) && is_array( $pick['story'] ) ? self::known( $pick['story'], false ) : null,
+			),
 		);
 	}
 
-	public static function save_conf( $feed_id, $blog, $label, $time ) {
+	/** $nets : réseaux de la marque s'ils sont connus. Même marque qu'avant : les réseaux cochés par défaut sont gardés. */
+	public static function save_conf( $feed_id, $blog, $label, $time, $nets = null ) {
+		$old  = self::conf( $feed_id );
+		$same = absint( $blog ) === $old['blog'];
 		FC_DB::set_meta(
 			(int) $feed_id,
 			'metricool',
@@ -69,8 +113,119 @@ class FC_Metricool {
 				'blog'  => absint( $blog ),
 				'label' => mb_substr( (string) $label, 0, 120 ),
 				'time'  => self::clean_time( $time ) ? $time : self::TIME,
+				'nets'  => null !== $nets ? self::known( $nets ) : ( $same ? $old['nets'] : null ),
+				'pick'  => $same ? $old['pick'] : array(
+					'post'  => null,
+					'story' => null,
+				),
 			)
 		);
+	}
+
+	private static function patch_conf( $feed_id, $patch ) {
+		$m = FC_DB::get_meta( (int) $feed_id, 'metricool', array() );
+		FC_DB::set_meta( (int) $feed_id, 'metricool', array_merge( is_array( $m ) ? $m : array(), $patch ) );
+	}
+
+	/** Réseaux cochés par défaut pour les posts ($kind « post ») ou les stories (« story ») de l'espace ; null les oublie. */
+	public static function save_pick( $feed_id, $kind, $nets ) {
+		$pick = self::conf( $feed_id )['pick'];
+		$pick[ 'story' === $kind ? 'story' : 'post' ] = null === $nets ? null : self::known( $nets, false );
+		self::patch_conf( $feed_id, array( 'pick' => $pick ) );
+	}
+
+	/** Ne garde que les réseaux connus, sans doublon, dans l'ordre d'affichage. $all : avec ceux qui se programment depuis Metricool. */
+	private static function known( $list, $all = true ) {
+		$keys = array_keys( self::NETS );
+		if ( $all ) {
+			$keys = array_merge( $keys, array_keys( self::ELSEWHERE ) );
+		}
+		return array_values( array_intersect( $keys, array_map( 'strval', array_filter( (array) $list, 'is_scalar' ) ) ) );
+	}
+
+	/** Noms des réseaux : « Instagram », « Facebook »… */
+	public static function labels( $keys ) {
+		$out = array();
+		foreach ( (array) $keys as $k ) {
+			if ( isset( self::NETS[ $k ] ) ) {
+				$out[] = self::NETS[ $k ][0];
+			} elseif ( isset( self::ELSEWHERE[ $k ] ) ) {
+				$out[] = self::ELSEWHERE[ $k ];
+			}
+		}
+		return $out;
+	}
+
+	/** « Instagram », « Instagram et Facebook », « Instagram, Facebook et TikTok ». */
+	public static function and_list( $words ) {
+		$words = array_values( (array) $words );
+		$last  = array_pop( $words );
+		return $words ? implode( ', ', $words ) . ' et ' . $last : (string) $last;
+	}
+
+	/**
+	 * Réseaux connectés à la marque de l'espace. Sans $remote, Metricool n'est pas interrogé :
+	 * la liste des marques gardée 10 minutes, sinon le dernier relevé enregistré avec l'espace (null : jamais relevé).
+	 * Le relevé de l'espace est mis à jour au passage.
+	 */
+	public static function brand_nets( $feed_id, $remote = false, $timeout = 25 ) {
+		$c = self::conf( $feed_id );
+		if ( ! $c['blog'] ) {
+			return null;
+		}
+		$list = $remote ? self::brands( false, $timeout ) : ( self::connected() ? get_transient( self::cache_key() ) : false );
+		if ( is_array( $list ) ) {
+			foreach ( $list as $b ) {
+				if ( $b['id'] === $c['blog'] && isset( $b['nets'] ) ) {
+					if ( $b['nets'] !== $c['nets'] ) {
+						self::patch_conf( $feed_id, array( 'nets' => $b['nets'] ) );
+					}
+					return $b['nets'];
+				}
+			}
+		}
+		return $c['nets'];
+	}
+
+	/** Réseaux sur lesquels on peut programmer depuis l'espace client. Réseaux inconnus : Instagram, comme avant. */
+	public static function usable( $nets ) {
+		return null === $nets ? array( 'instagram' ) : self::known( $nets, false );
+	}
+
+	/** Réseaux cochés d'office : le dernier choix fait pour cet espace, sinon Instagram (ou le premier réseau de la marque). */
+	public static function default_pick( $conf, $avail, $story ) {
+		$ok = $story ? array_values( array_filter( $avail, array( __CLASS__, 'has_story' ) ) ) : $avail;
+		$p  = $conf['pick'][ $story ? 'story' : 'post' ];
+		if ( null === $p && $story ) {
+			$p = $conf['pick']['post']; // les stories suivent d'abord le choix fait pour les posts.
+		}
+		$p = is_array( $p ) ? array_values( array_intersect( $ok, $p ) ) : array();
+		if ( ! $p && $ok ) {
+			$p = in_array( 'instagram', $ok, true ) ? array( 'instagram' ) : array( $ok[0] );
+		}
+		return $p;
+	}
+
+	public static function has_story( $k ) {
+		return ! empty( self::NETS[ $k ][1] );
+	}
+
+	/** Ce qui empêche d'envoyer ces visuels et ce texte sur un réseau ('' : rien). */
+	private static function misfit( $k, $media, $text ) {
+		list( , , $max, $mix, $chars ) = self::NETS[ $k ];
+		$n   = count( $media );
+		$vid = count( array_filter( wp_list_pluck( $media, 'video' ) ) );
+		if ( $max && $n > $max ) {
+			return $max . ' visuels au plus';
+		}
+		if ( ! $mix && $vid && $n > 1 ) {
+			return 'une vidéo seule, ou des images seulement';
+		}
+		$len = mb_strlen( (string) $text );
+		if ( $chars && $len > $chars ) {
+			return $chars . ' caractères au plus dans la légende (elle en fait ' . $len . ')';
+		}
+		return '';
 	}
 
 	private static function brand_name( $conf ) {
@@ -100,19 +255,49 @@ class FC_Metricool {
 				'setup' => FC_Admin::url() . '#fc-mc',
 			);
 		}
-		$c = self::conf( $feed_id );
-		return array(
+		$c   = self::conf( $feed_id );
+		$out = array(
 			'on'      => true,
 			'blog'    => $c['blog'],
 			'brand'   => self::brand_name( $c ),
 			'time'    => $c['time'],
 			'planner' => $c['blog'] ? self::planner( $c['blog'] ) : null,
 		);
+		if ( ! $c['blog'] ) {
+			return $out;
+		}
+		// Les réseaux de la marque : relevés sans appeler Metricool, sauf la toute première fois (réponse attendue 6 s au plus).
+		$nets = self::brand_nets( $feed_id );
+		if ( null === $nets && ! get_transient( 'fc_mc_brands_fail' ) ) {
+			$nets = self::brand_nets( $feed_id, true, 6 );
+			$c    = self::conf( $feed_id );
+		}
+		$avail       = self::usable( $nets );
+		$out['nets'] = array_map(
+			function ( $k ) {
+				$n = self::NETS[ $k ];
+				return array(
+					'k'     => $k,
+					'label' => $n[0],
+					'story' => $n[1],
+					'max'   => $n[2],
+					'mix'   => $n[3],
+					'chars' => $n[4],
+				);
+			},
+			$avail
+		);
+		$out['other'] = self::labels( array_intersect( array_keys( self::ELSEWHERE ), (array) $nets ) );
+		$out['pick']  = array(
+			'post'  => self::default_pick( $c, $avail, false ),
+			'story' => self::default_pick( $c, $avail, true ),
+		);
+		return $out;
 	}
 
 	/* ---------- échanges avec Metricool ---------- */
 
-	private static function request( $method, $path, $query = array(), $body = null, $blog = 0 ) {
+	private static function request( $method, $path, $query = array(), $body = null, $blog = 0, $timeout = 25 ) {
 		$q = array( 'userId' => self::user_id() );
 		if ( $blog ) {
 			$q['blogId'] = (int) $blog;
@@ -120,7 +305,7 @@ class FC_Metricool {
 		$url  = self::base() . $path . '?' . http_build_query( array_merge( $q, $query ), '', '&', PHP_QUERY_RFC3986 );
 		$args = array(
 			'method'  => $method,
-			'timeout' => 25,
+			'timeout' => $timeout,
 			'headers' => array(
 				'X-Mc-Auth' => self::token(),
 				'Accept'    => 'application/json',
@@ -178,27 +363,58 @@ class FC_Metricool {
 		);
 	}
 
+	private static function cache_key() {
+		return 'fc_mc_brands2_' . md5( self::user_id() . '|' . self::token() );
+	}
+
 	/**
-	 * Marques du compte Metricool : [ { id, label, ig } ], gardées 10 minutes.
+	 * Réseaux connectés à une marque, d'après la réponse de Metricool : [ 'instagram' => 'compte', 'facebook' => '…' ].
+	 * Réponse récente : « networksData » { instagramData, facebookData… } ; plus ancienne : instagram, facebook… à la racine.
 	 */
-	public static function brands( $fresh = false ) {
+	private static function nets_of( $b ) {
+		$src   = isset( $b['networksData'] ) && is_array( $b['networksData'] ) ? $b['networksData'] : $b;
+		$found = array();
+		foreach ( $src as $k => $v ) {
+			if ( ! is_string( $k ) || ! ( is_string( $v ) || is_int( $v ) ) || '' === trim( (string) $v ) ) {
+				continue;
+			}
+			$k = strtolower( preg_replace( '/Data$/', '', $k ) );
+			$k = self::ALIAS[ $k ] ?? $k;
+			if ( ! isset( $found[ $k ] ) ) {
+				$found[ $k ] = ltrim( trim( (string) $v ), '@' );
+			}
+		}
+		$out = array();
+		foreach ( self::known( array_keys( $found ) ) as $k ) {
+			$out[ $k ] = $found[ $k ];
+		}
+		return $out;
+	}
+
+	/**
+	 * Marques du compte Metricool : [ { id, label, ig, nets } ], gardées 10 minutes.
+	 * nets : réseaux connectés à la marque (« instagram », « facebook »…).
+	 */
+	public static function brands( $fresh = false, $timeout = 25 ) {
 		if ( ! self::connected() ) {
 			return new WP_Error( 'fc_mc_off', 'Renseigne d’abord l’identifiant et le jeton Metricool.' );
 		}
-		$key = 'fc_mc_brands_' . md5( self::user_id() . '|' . self::token() );
+		$key = self::cache_key();
 		if ( ! $fresh ) {
 			$cached = get_transient( $key );
 			if ( is_array( $cached ) ) {
 				return $cached;
 			}
 		}
-		$res = self::request( 'GET', '/v2/settings/brands' );
-		if ( is_wp_error( $res ) && 'fc_mc_auth' !== $res->get_error_code() ) {
-			$res = self::request( 'GET', '/admin/simpleProfiles' );
+		$res = self::request( 'GET', '/v2/settings/brands', array(), null, 0, $timeout );
+		if ( is_wp_error( $res ) && ! in_array( $res->get_error_code(), array( 'fc_mc_auth', 'fc_mc_network' ), true ) ) {
+			$res = self::request( 'GET', '/admin/simpleProfiles', array(), null, 0, $timeout );
 		}
 		if ( is_wp_error( $res ) ) {
+			set_transient( 'fc_mc_brands_fail', 1, 5 * MINUTE_IN_SECONDS ); // la page de l'agence n'attend pas Metricool à chaque fois.
 			return $res;
 		}
+		delete_transient( 'fc_mc_brands_fail' );
 		$list = $res['data'];
 		if ( is_array( $list ) && isset( $list['data'] ) && is_array( $list['data'] ) ) {
 			$list = $list['data'];
@@ -219,17 +435,12 @@ class FC_Metricool {
 					break;
 				}
 			}
-			$ig = '';
-			foreach ( array( 'instagram', 'instagramUsername', 'instagramBusiness' ) as $k ) {
-				if ( ! empty( $b[ $k ] ) && is_string( $b[ $k ] ) ) {
-					$ig = ltrim( $b[ $k ], '@' );
-					break;
-				}
-			}
+			$nets  = self::nets_of( $b );
 			$out[] = array(
 				'id'    => $id,
 				'label' => $label ? $label : 'Marque n° ' . $id,
-				'ig'    => $ig,
+				'ig'    => $nets['instagram'] ?? '',
+				'nets'  => array_keys( $nets ),
 			);
 		}
 		usort(
@@ -292,6 +503,7 @@ class FC_Metricool {
 			'time'    => (string) $s['time'],
 			'draft'   => ! empty( $s['draft'] ),
 			'brand'   => (string) ( $s['brand'] ?? '' ),
+			'nets'    => isset( $s['nets'] ) && is_array( $s['nets'] ) ? self::known( $s['nets'], false ) : array( 'instagram' ),
 			'n'       => count( (array) $s['ids'] ),
 			'past'    => self::timestamp( $s['date'], $s['time'] ) <= time(),
 			'changed' => $changed,
@@ -311,10 +523,11 @@ class FC_Metricool {
 
 	/**
 	 * Envoie un post (ou une story) à Metricool. $time : « 18:00 ». $draft : brouillon dans Metricool.
+	 * $nets : réseaux cochés (« instagram », « facebook »…) ; null : ceux cochés d'office pour l'espace.
 	 * Un post déjà programmé est d'abord retiré de Metricool (reprogrammation).
 	 * Renvoie la trace de programmation enregistrée, ou une erreur lisible.
 	 */
-	public static function schedule( $tile, $time, $draft ) {
+	public static function schedule( $tile, $time, $draft, $nets = null ) {
 		if ( ! self::connected() ) {
 			return new WP_Error( 'fc_mc_off', 'Metricool n’est pas connecté : renseigne l’identifiant et le jeton dans Espace client → Réglages.', array( 'status' => 400 ) );
 		}
@@ -357,6 +570,41 @@ class FC_Metricool {
 			);
 		}
 
+		// Les réseaux : ceux cochés, s'ils sont connectés à la marque et acceptent ces visuels et ce texte.
+		$text  = $story ? '' : (string) ( $tile->caption ?? '' );
+		$known = self::brand_nets( (int) $tile->feed_id, true );
+		$avail = self::usable( $known );
+		if ( ! $avail ) {
+			return new WP_Error( 'fc_mc_nonet', 'Aucun réseau à programmer sur la marque Metricool de cet espace : connecte-lui Instagram ou Facebook dans Metricool.', array( 'status' => 400 ) );
+		}
+		$want = null === $nets ? self::default_pick( $conf, $avail, $story ) : self::known( $nets, false );
+		if ( ! $want ) {
+			return new WP_Error( 'fc_mc_nopick', 'Coche au moins un réseau.', array( 'status' => 400 ) );
+		}
+		$use  = array();
+		$skip = array();
+		foreach ( $want as $k ) {
+			$label = self::NETS[ $k ][0];
+			if ( null !== $known && ! in_array( $k, $avail, true ) ) {
+				$skip[] = 'Pas programmé sur ' . $label . ' (ce réseau n’est pas connecté à la marque dans Metricool).';
+			} elseif ( $story ) {
+				if ( self::has_story( $k ) ) {
+					$use[] = $k; // une story part écran par écran : rien d'autre à vérifier.
+				}
+			} else {
+				$why = self::misfit( $k, $media, mb_substr( $text, 0, self::MAX_TEXT ) );
+				if ( $why ) {
+					$skip[] = 'Pas programmé sur ' . $label . ' (' . $why . ').';
+				} else {
+					$use[] = $k;
+				}
+			}
+		}
+		if ( ! $use ) {
+			$msg = $skip ? implode( ' ', $skip ) : 'Les stories ne se programment que sur Instagram et Facebook.';
+			return new WP_Error( 'fc_mc_nonet', $msg, array( 'status' => 400 ) );
+		}
+
 		// Reprogrammation : l'ancienne version est d'abord retirée de Metricool.
 		$old = self::sched_of( $tile );
 		if ( $old ) {
@@ -371,18 +619,18 @@ class FC_Metricool {
 		if ( $story ) {
 			// Une story par écran, une minute d'écart : l'ordre de la séquence est respecté.
 			foreach ( $media as $i => $m ) {
-				$posts[] = self::payload( self::local( $at + 60 * $i ), array( $m ), 'STORY', '', $draft );
+				$posts[] = self::payload( self::local( $at + 60 * $i ), array( $m ), 'STORY', '', $draft, $use );
 			}
 		} else {
 			$type    = 1 === count( $media ) && $media[0]['video'] ? 'REEL' : 'POST';
-			$posts[] = self::payload( self::local( $at ), $media, $type, (string) ( $tile->caption ?? '' ), $draft );
+			$posts[] = self::payload( self::local( $at ), $media, $type, $text, $draft, $use );
 		}
 
 		if ( function_exists( 'set_time_limit' ) ) {
 			@set_time_limit( 300 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
 		}
 		$ids   = array();
-		$warn  = '';
+		$warn  = implode( ' ', $skip );
 		$sent  = 0;
 		$error = null;
 		foreach ( $posts as $body ) {
@@ -409,7 +657,7 @@ class FC_Metricool {
 				'uuid' => isset( $d['uuid'] ) ? (string) $d['uuid'] : null,
 			);
 			if ( isset( $d['media'] ) && is_array( $d['media'] ) && ! $d['media'] ) {
-				$warn = 'Metricool a enregistré le post sans ses visuels : vérifie-le dans ton planning Metricool.';
+				$warn = trim( 'Metricool a enregistré le post sans ses visuels : vérifie-le dans ton planning Metricool. ' . implode( ' ', $skip ) );
 			}
 			$sent++;
 		}
@@ -425,6 +673,7 @@ class FC_Metricool {
 			'date'  => (string) $tile->pdate,
 			'time'  => $time,
 			'draft' => (bool) $draft,
+			'nets'  => $use,
 			'by'    => FC_DB::person_name( wp_get_current_user() ),
 			'at'    => time(),
 			'sig'   => self::fingerprint( $tile, $slides ),
@@ -433,6 +682,16 @@ class FC_Metricool {
 			$rec['sig']['media'] = 'partiel'; // la fiche signalera la story comme à reprogrammer.
 		}
 		FC_DB::update_tile( (int) $tile->id, array( 'sched' => wp_json_encode( $rec ) ) );
+		if ( null !== $nets ) {
+			// Le choix sert d'office aux prochains posts (ou stories) de l'espace.
+			$keep = array_values( array_intersect( $want, null === $known ? $want : $avail ) );
+			if ( $story ) {
+				$keep = array_values( array_filter( $keep, array( __CLASS__, 'has_story' ) ) );
+			}
+			if ( $keep ) {
+				self::save_pick( (int) $tile->feed_id, $story ? 'story' : 'post', $keep );
+			}
+		}
 		if ( $error ) {
 			// Une partie des écrans est partie : on le dit, la fiche propose de reprogrammer.
 			return new WP_Error( 'fc_mc_partial', $sent . ' écran' . ( $sent > 1 ? 's' : '' ) . ' sur ' . count( $posts ) . ' programmé' . ( $sent > 1 ? 's' : '' ) . '. ' . $error->get_error_message(), array( 'status' => 502 ) );
@@ -450,23 +709,48 @@ class FC_Metricool {
 		return $d->format( 'Y-m-d\\TH:i:00' );
 	}
 
-	private static function payload( $when, $media, $type, $text, $draft ) {
-		$ig = array( 'type' => $type );
-		if ( 'REEL' === $type ) {
-			$ig['showReelOnFeed'] = true;
-		}
-		return array(
+	/** Un envoi à Metricool : un seul post pour tous les réseaux cochés, chacun avec ses réglages. */
+	private static function payload( $when, $media, $type, $text, $draft, $nets ) {
+		$body = array(
 			'publicationDate' => array(
 				'dateTime' => $when,
 				'timezone' => self::tz(),
 			),
 			'text'            => mb_substr( (string) $text, 0, self::MAX_TEXT ),
-			'providers'       => array( array( 'network' => 'instagram' ) ),
+			'providers'       => array_map(
+				function ( $k ) {
+					return array( 'network' => $k );
+				},
+				$nets
+			),
 			'autoPublish'     => true,
 			'draft'           => (bool) $draft,
 			'media'           => $media,
-			'instagramData'   => $ig,
 		);
+		foreach ( $nets as $k ) {
+			$body[ $k . 'Data' ] = self::net_data( $k, $type );
+		}
+		return $body;
+	}
+
+	/** Réglages propres à chaque réseau. $type : POST, REEL (une vidéo seule) ou STORY. */
+	private static function net_data( $k, $type ) {
+		switch ( $k ) {
+			case 'instagram':
+				return 'REEL' === $type ? array(
+					'type'           => 'REEL',
+					'showReelOnFeed' => true,
+				) : array( 'type' => $type );
+			case 'facebook':
+				// Une vidéo seule part en publication vidéo classique : Facebook l'accepte quel que soit son format.
+				return array( 'type' => 'STORY' === $type ? 'STORY' : 'POST' );
+			case 'linkedin':
+				return array( 'type' => 'post' );
+			case 'twitter':
+				return array( 'tags' => array() );
+			default:
+				return new stdClass(); // les réglages par défaut du réseau dans Metricool.
+		}
 	}
 
 	/**

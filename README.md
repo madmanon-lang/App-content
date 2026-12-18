@@ -20,6 +20,15 @@ Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages
 - **Stratégie** : tu déposes un PDF, le client le lit dans la page ou le télécharge. Les versions précédentes restent accessibles.
 - **Statistiques** : tu saisis les chiffres du mois. Le client voit les chiffres clés, leur évolution par rapport au mois précédent, une courbe par indicateur et ton commentaire du mois. Chaque mois a aussi son **bilan** : quelques pages à feuilleter, à télécharger en PDF ou en PowerPoint, que tu publies pour le client (voir « Le bilan du mois » plus bas).
 
+### Nouveautés de la version 2.7 : tous les réseaux de la marque Metricool
+
+- **Une case par réseau** dans le bloc « Programmation Metricool » : la fiche affiche les réseaux connectés à la marque dans Metricool (Instagram, Facebook, TikTok…). Pour une marque qui a Instagram et Facebook, tu coches les deux et le post part sur les deux, en un seul envoi.
+- **Ton choix est retenu pour l'espace** : au post suivant, les mêmes réseaux sont déjà cochés. Tu peux aussi les régler dans les réglages de l'espace (« Réseaux cochés d'office »). Au départ, seul Instagram est coché, comme avant.
+- **Les stories** partent sur Instagram et sur Facebook, les deux seuls réseaux qui ont des stories dans Metricool.
+- **Un réseau qui ne peut pas prendre le post est grisé**, avec la raison écrite dessous. Exemple : TikTok pour un carrousel qui mélange images et vidéos.
+- Pinterest, YouTube et Google Business Profile demandent un réglage en plus (un tableau, un titre…) : ceux-là se programment toujours depuis Metricool, et la fiche le rappelle.
+- **Programmer les validés** du calendrier : les réseaux se cochent une fois pour tout le mois.
+
 ### Nouveautés de la version 2.6 : le bilan du mois
 
 - **Un bilan par mois**, dans l'onglet Statistiques : 6 pages au format présentation (couverture, chiffres du mois, évolution sur 12 mois, posts du mois, posts à la une, ton mot et le mois prochain).
@@ -105,20 +114,22 @@ Une story, c'est la séquence d'une journée : tous ses écrans (images ou vidé
 **Avant de commencer** : ton offre Metricool doit donner accès à l'API. Dans Metricool, ouvre les paramètres de ton compte, rubrique API : tu y trouves ton **jeton** (token) et l'**identifiant de ton compte** (userId).
 
 1. Dans **Espace client → Réglages**, rubrique **Metricool**, colle l'identifiant et le jeton, puis enregistre. La ligne « Connecté ✓ » affiche tes marques Metricool. Le jeton reste sur ton site : il n'est jamais réaffiché ni envoyé aux clients.
-2. Dans les réglages de chaque espace, choisis sa **marque Metricool** dans la liste, et l'**heure de publication par défaut** (18 h si tu ne changes rien). Un espace sans marque n'affiche pas le bouton.
-3. Dans la fiche d'un post ou d'une story **validé**, le bloc **Programmation Metricool** propose l'heure (modifiable), une case **Brouillon** et le bouton **Programmer**. Le post part au jour prévu dans le calendrier, à l'heure de Paris.
+2. Dans les réglages de chaque espace, choisis sa **marque Metricool** dans la liste (chaque marque y est suivie de ses réseaux) et l'**heure de publication par défaut** (18 h si tu ne changes rien). Une fois la marque enregistrée, ses réseaux s'affichent dessous : coche ceux qui doivent l'être d'office. Un espace sans marque n'affiche pas le bouton.
+3. Dans la fiche d'un post ou d'une story **validé**, le bloc **Programmation Metricool** propose les **réseaux** (une case par réseau de la marque), l'heure (modifiable), une case **Brouillon** et le bouton **Programmer**. Le post part au jour prévu dans le calendrier, à l'heure de Paris.
 
 Ce qui part dans Metricool :
 
 - **Post simple** : l'image et la légende. **Carrousel** : tous les visuels, dans l'ordre (jusqu'à 20). **Vidéo seule** : un Reel.
 - **Story** : un écran = une story, à une minute d'écart pour garder l'ordre de la séquence, sans texte.
+- **Plusieurs réseaux cochés** : un seul post dans Metricool, publié sur chacun. Sur Facebook, un post part en publication classique (une vidéo seule aussi) et une story en story Facebook.
+- **Réseaux possibles** : Instagram, Facebook, TikTok, LinkedIn, Threads, Bluesky et X. Avant l'envoi, la fiche vérifie ce que chacun accepte : TikTok, LinkedIn et Bluesky veulent une vidéo seule ou des images seulement, Bluesky et X 4 visuels au plus, Bluesky 300 caractères de légende et Threads 500. Les stories ne partent que sur Instagram et Facebook.
 - **Brouillon** coché : le post arrive dans Metricool en brouillon, pour que tu le finisses là-bas (premier commentaire, identifications, musique…).
 
 Après l'envoi :
 
-- La fiche affiche « ✓ Programmé le samedi 19 décembre à 18 h 30 sur Hachette Heroes », avec **Ouvrir Metricool ↗**, **Reprogrammer** (pour changer l'heure) et **Annuler la programmation** (le post est retiré de Metricool).
+- La fiche affiche « ✓ Programmé le samedi 19 décembre à 18 h 30 sur Hachette Heroes · Instagram et Facebook », avec **Ouvrir Metricool ↗**, **Reprogrammer** (pour changer l'heure ou les réseaux) et **Annuler la programmation** (le post est retiré de Metricool, sur tous ses réseaux).
 - Dans la grille, les stories et le calendrier, un petit repère noir indique l'heure de publication. Il passe en orange s'il faut reprogrammer : date, visuels ou légende changés depuis, ou validation retirée par le client.
-- Dans le calendrier, **Programmer les validés (n)** envoie d'un coup tous les posts et stories validés du mois qui ne sont pas encore programmés, à l'heure que tu choisis.
+- Dans le calendrier, **Programmer les validés (n)** envoie d'un coup tous les posts et stories validés du mois qui ne sont pas encore programmés, à l'heure et sur les réseaux que tu choisis. Si un réseau ne peut pas prendre un des posts, ce post part sur les autres et le message de fin le dit.
 - Supprimer un post ou un mois retire aussi de Metricool ce qui n'est pas encore publié. Si Metricool refuse, un message te le dit : retire-le alors toi-même de ton planning.
 - Si Metricool refuse un post (légende trop longue, format refusé par Instagram…), son message s'affiche tel quel et rien n'est marqué comme programmé.
 
@@ -128,7 +139,9 @@ Après l'envoi :
 - **Légende obligatoire** : cliquer sur « Programmer » pour un post sans légende affiche un message rouge (« Impossible de programmer : ce post n'a pas de légende… »), entoure le champ « Légende » et y place le curseur. Le message s'efface dès que tu écris. Dans « Programmer les validés » du calendrier, les posts sans légende sont signalés en rouge et ne partent pas ; les autres partent normalement. Les stories n'ont pas de légende et ne sont pas concernées.
 - **Tu ne vois pas le bouton ?** Ouvre la fiche du post : le bloc « Programmation Metricool » dit ce qui manque (Metricool pas encore connecté, marque de l'espace pas choisie, post pas encore validé, visuels manquants ou date passée), avec un lien vers le bon réglage.
 - Metricool va chercher les visuels directement sur ton site : garde les fichiers jusqu'à la publication.
-- La première fois, programme un post test en **brouillon** et vérifie-le dans Metricool avant de programmer pour de vrai.
+- La première fois, programme un post test en **brouillon** et vérifie-le dans Metricool avant de programmer pour de vrai. Fais-le aussi la première fois que tu coches un nouveau réseau.
+- **Un réseau manque dans la fiche ?** Il doit être connecté à la marque dans Metricool. Si tu viens de le connecter, clique sur « Actualiser la liste » dans les réglages de l'espace, puis recharge l'espace client.
+- Le choix des réseaux est retenu à part pour les posts et pour les stories de chaque espace.
 
 ### Les commentaires
 
@@ -206,7 +219,7 @@ Ce que voit le client : la liste des bilans publiés, chacun à feuilleter et à
 
 ### Pourquoi c'est rapide
 
-- La page « Espace client » s'affiche en plein écran, sans le thème ni les scripts des autres extensions. Elle pèse environ 15 Ko compressée, plus le script (53 Ko compressé, gardé en cache par le navigateur) et les visuels.
+- La page « Espace client » s'affiche en plein écran, sans le thème ni les scripts des autres extensions. Elle pèse environ 15 Ko compressée, plus le script (55 Ko compressé, gardé en cache par le navigateur) et les visuels.
 - Toutes les données de l'espace sont incluses dans la page : rien à attendre au premier affichage. Chaque onglet n'est dessiné qu'au moment où on l'ouvre.
 - Les images sont réduites dans le navigateur avant l'envoi (1440 px). La grille utilise des miniatures de 640 px qui ne se chargent qu'au défilement.
 - Dans un carrousel, les images se chargent au fur et à mesure qu'on le fait défiler. Une vidéo ne se télécharge qu'à l'ouverture de sa fenêtre de lecture, et le téléchargement s'arrête quand on la ferme : la fiche reste légère.

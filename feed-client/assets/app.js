@@ -86,7 +86,43 @@ const roleName=r=>r==="agency"?AGENCY:"Client";
 const MC=canManage&&BOOT.mc&&BOOT.mc.on?BOOT.mc:null;
 // Metricool pas encore connecté : lien vers les réglages, pour que l'agence sache où est passé le bouton.
 const MC_SETUP=canManage&&BOOT.mc&&!BOOT.mc.on?(BOOT.mc.setup||BOOT.admin||""):null;
-const mcReady=()=>!!(MC&&MC.blog);
+// Réseaux connectés à la marque (Instagram, Facebook…) ; sans relevé : Instagram seul, comme avant.
+const MC_NETS=!MC||!MC.blog?[]:Array.isArray(MC.nets)?MC.nets:[{k:"instagram",label:"Instagram",story:true,max:20,mix:true,chars:2200}];
+const NET_NAMES={instagram:"Instagram",facebook:"Facebook",tiktok:"TikTok",linkedin:"LinkedIn",threads:"Threads",bluesky:"Bluesky",twitter:"X"};
+const andList=a=>a.length<2?(a[0]||""):a.slice(0,-1).join(", ")+" et "+a[a.length-1];
+const netsLabel=ks=>andList((ks||[]).map(k=>NET_NAMES[k]||k));
+const mcNetsFor=t=>MC_NETS.filter(n=>!isStory(t)||n.story);
+const mcReady=()=>!!(MC&&MC.blog&&MC_NETS.length);
+// Ce qui empêche d'envoyer ce post sur un réseau ("" : rien), comme le vérifie le serveur.
+function netMisfit(n,t){
+  if(isStory(t))return n.story?"":"pas de story";
+  const sl=slidesOf(t), c=sl.length, v=sl.filter(x=>x.type==="video").length, len=[...String(t.caption||"")].length;
+  if(n.max&&c>n.max)return n.max+" visuels au plus";
+  if(!n.mix&&v&&c>1)return "une vidéo seule, ou des images seulement";
+  if(n.chars&&len>n.chars)return n.chars+" caractères au plus dans la légende";
+  return "";
+}
+// Réseaux cochés : le choix en cours dans la fiche, sinon ceux de la programmation, sinon ceux de l'espace.
+let mcPick={}, mcAllPick=null;
+function mcPickOf(t){
+  const ok=mcNetsFor(t).filter(n=>!netMisfit(n,t)).map(n=>n.k);
+  const p=mcPick[t.id]||(t.sched&&t.sched.nets)||(MC&&MC.pick&&MC.pick[isStory(t)?"story":"post"])||[];
+  return p.filter(k=>ok.includes(k));
+}
+// Les cases à cocher des réseaux (rien à choisir quand la marque n'en a qu'un).
+function mcNetsHtml(t){
+  const list=mcNetsFor(t); if(list.length<2)return"";
+  const pick=mcPickOf(t), why=list.map(n=>netMisfit(n,t));
+  const notes=list.map((n,i)=>why[i]?n.label+" : "+why[i]+".":"").filter(Boolean);
+  if(!isStory(t)&&MC.other&&MC.other.length)notes.push(andList(MC.other)+" : à programmer depuis Metricool.");
+  return `<fieldset class="mcnets" id="mcnets"><legend>Réseaux</legend>${list.map((n,i)=>`<label class="check${why[i]?" off":""}"><input type="checkbox" data-net="${esc(n.k)}"${pick.includes(n.k)?" checked":""}${why[i]?" disabled":""}> ${esc(n.label)}</label>`).join("")}</fieldset>${notes.length?`<p class="meta mcnote">${esc(notes.join(" "))}</p>`:""}`;
+}
+// Réseaux à envoyer : les cases cochées, ou le seul réseau de la marque.
+function mcChosen(t,fs){
+  const list=mcNetsFor(t);
+  if(list.length<2)return list.map(n=>n.k);
+  return fs?[...fs.querySelectorAll("input[data-net]:checked")].map(x=>x.dataset.net):mcPickOf(t);
+}
 const hm=v=>{const [h,m]=String(v||"").split(":");return h?Number(h)+"\u00a0h"+(m&&m!=="00"?"\u00a0"+m:""):"";}; // « 18 h 30 », sans coupure
 const mcLive=t=>!!(t.sched&&!t.sched.past);
 // Un post ne part dans Metricool qu'avec sa légende (une story n'en a pas).
@@ -343,7 +379,7 @@ function tileInner(t,i){
 function mcTag(t){
   if(!mcLive(t))return"";
   const s=t.sched, bad=mcStale(t);
-  return `<span class="tag-mc${bad?" bad":""}" title="${bad?"À reprogrammer dans Metricool":(s.draft?"Brouillon Metricool":"Programmé dans Metricool")+" : "+esc(label(s.date))+" à "+esc(hm(s.time))}">${SVG.clock}${esc(s.time)}</span>`;
+  return `<span class="tag-mc${bad?" bad":""}" title="${bad?"À reprogrammer dans Metricool":(s.draft?"Brouillon Metricool":"Programmé dans Metricool")+" : "+esc(label(s.date))+" à "+esc(hm(s.time))+" · "+esc(netsLabel(s.nets))}">${SVG.clock}${esc(s.time)}</span>`;
 }
 // Nombre de commentaires ; en rose quand le dernier vient de l'autre côté (une réponse est attendue).
 function noteTag(t){
@@ -910,12 +946,15 @@ function mcBoxHtml(t){
   if(!MC)return h+`<p class="meta" style="margin:0">Metricool n'est pas encore connecté. Colle ton identifiant (userId) et ton jeton API dans <a href="${esc(MC_SETUP)}" target="_blank" rel="noopener">Espace client → Réglages → Metricool</a>, puis choisis la marque de cet espace : le bouton « Programmer » apparaîtra ici dès que ${what} sera validé${e}.</p></div>`;
   if(!MC.blog)return h+`<p class="meta" style="margin:0">Choisis la marque Metricool de cet espace pour programmer ses posts : <a href="${esc(BOOT.admin)}" target="_blank" rel="noopener">réglages de l'espace</a>.</p></div>`;
   if(mcBusy===t.id)return h+`<p class="meta" style="margin:0"><span class="spin"></span> Envoi à Metricool…</p></div>`;
+  const nets=mcNetsFor(t);
+  if(!s&&!nets.length)return h+`<p class="meta" style="margin:0">${st&&MC_NETS.length?"Les stories ne se programment que sur Instagram et Facebook : connecte l'un des deux à la marque <b>"+esc(MC.brand)+"</b> dans Metricool.":"Aucun réseau à programmer sur la marque <b>"+esc(MC.brand)+"</b> : connecte-lui Instagram ou Facebook dans Metricool, puis clique sur « Actualiser la liste » dans les <a href=\""+esc(BOOT.admin)+"\" target=\"_blank\" rel=\"noopener\">réglages de l'espace</a>."}</p></div>`;
   if(s){
-    h+=`<p class="mcok">${s.draft?`Envoyé${e} en brouillon pour le`:`✓ Programmé${e} le`} <b>${esc(longLabel(s.date))} à ${esc(hm(s.time))}</b> sur <b>${esc(s.brand)}</b>${s.n>1?` · ${s.n} stories`:""}</p>`;
+    h+=`<p class="mcok">${s.draft?`Envoyé${e} en brouillon pour le`:`✓ Programmé${e} le`} <b>${esc(longLabel(s.date))} à ${esc(hm(s.time))}</b> sur <b>${esc(s.brand)}</b>${s.n>1?` · ${s.n} stories`:""} · ${esc(netsLabel(s.nets))}</p>`;
     if(s.past)return h+`<p class="meta" style="margin:0">Date passée : ${what} est normalement en ligne. <a href="${esc(s.planner)}" target="_blank" rel="noopener">Ouvrir Metricool ↗</a></p></div>`;
     const ch={date:"la date",media:st?"les écrans":"les visuels",caption:"la légende"};
     if(s.changed.length)h+=`<p class="mcwarn">Modifié depuis la programmation : ${s.changed.map(k=>ch[k]).join(", ")}. Reprogramme pour mettre Metricool à jour.</p>`;
     if(stateOf(t)!=="ok")h+=`<p class="mcwarn">Le client a retiré sa validation depuis : vérifie ${what} dans Metricool, ou annule la programmation.</p>`;
+    if(!mcAsk&&stateOf(t)==="ok"&&n)h+=mcNetsHtml(t);
     h+=mcAsk?`<div class="confirm">Retirer ${what} de Metricool ? <button class="btn danger sm" id="mcyes" type="button">Oui, retirer</button><button class="btn ghost sm" id="mcno" type="button">Non</button></div>`
       :`<div class="mcrow">${stateOf(t)==="ok"&&n?`<label class="mct">Heure <input type="time" id="mctime" value="${esc(s.time)}"></label><button class="btn sm${s.changed.length?"":" ghost"}" id="mcgo" type="button">Reprogrammer</button>`:""}<button class="linkbtn" id="mccancel" type="button">Annuler la programmation</button><a class="linkbtn" href="${esc(s.planner)}" target="_blank" rel="noopener">Ouvrir Metricool ↗</a></div>`;
     if(mcCapErr===t.id)h+=`<p class="mcerr" id="mcnocap" role="alert">${NOCAP}</p>`;
@@ -924,14 +963,15 @@ function mcBoxHtml(t){
   if(stateOf(t)!=="ok")return h+`<p class="meta" style="margin:0">Le bouton « Programmer » apparaît quand ${what} est validé${e}.</p></div>`;
   if(!n)return h+`<p class="meta" style="margin:0">Ajoute d'abord ${st?"les écrans":"les visuels"}.</p></div>`;
   if(String(t.date)<todayIso)return h+`<p class="meta" style="margin:0">La date de ${what} est passée : change-la pour ${st?"la":"le"} programmer.</p></div>`;
+  h+=mcNetsHtml(t);
   h+=`<div class="mcrow"><label class="mct">Heure <input type="time" id="mctime" value="${esc(MC.time||"18:00")}"></label><label class="check"><input type="checkbox" id="mcdraft"> Brouillon</label><button class="btn sm" id="mcgo" type="button">Programmer</button></div>`;
-  h+=`<p class="meta" style="margin:0">Le ${esc(longLabel(t.date))} sur <b>${esc(MC.brand)}</b>${st&&n>1?` : ${n} stories, à une minute d'écart`:""}.</p>`;
+  h+=`<p class="meta" style="margin:0">Le ${esc(longLabel(t.date))} sur <b>${esc(MC.brand)}</b>${nets.length<2?" ("+esc(netsLabel(nets.map(x=>x.k)))+")":""}${st&&n>1?` : ${n} stories, à une minute d'écart`:""}.</p>`;
   if(mcCapErr===t.id)h+=`<p class="mcerr" id="mcnocap" role="alert">${NOCAP}</p>`;
   return h+`</div>`;
 }
-async function mcSchedule(id,time,draft){
+async function mcSchedule(id,time,draft,nets){
   mcBusy=id; rerender();
-  const res=await write(()=>api("tiles/"+id+"/schedule",{body:{time,draft}}).catch(e=>({err:e})));
+  const res=await write(()=>api("tiles/"+id+"/schedule",{body:{time,draft,nets}}).catch(e=>({err:e})));
   mcBusy=null;
   if(res&&res.tile)putTile(res.tile);
   rerender();
@@ -1035,9 +1075,12 @@ function wireSheet(t){
   on("fcap","input",e=>{const c=$("fcapn");if(c)c.textContent=e.target.value.length+" / 2200";clearTimeout(capT);capT=setTimeout(saveCap,900);
     if(mcCapErr===id&&e.target.value.trim()){mcCapErr=null;e.target.classList.remove("err");e.target.removeAttribute("aria-invalid");const m=$("mcnocap");if(m)m.remove();const s=$("status");if(s&&s.textContent===NOCAP)setStatus("");}});
   on("fcap","change",saveCap);
+  on("mcnets","change",()=>{mcPick[id]=[...$("mcnets").querySelectorAll("input[data-net]:checked")].map(x=>x.dataset.net);});
   on("mcgo","click",async()=>{
     const time=$("mctime")?$("mctime").value:"", draft=!!($("mcdraft")&&$("mcdraft").checked);
     if(!/^\d{2}:\d{2}$/.test(time)){setStatus("Choisis une heure de publication.",true);return;}
+    const cur0=tiles.find(x=>x.id===id), nets=cur0?mcChosen(cur0,$("mcnets")):[];
+    if(!nets.length){setStatus("Coche au moins un réseau.",true);return;}
     saveCap();
     const cur=tiles.find(x=>x.id===id);
     if(cur&&mcNoCap(cur)){
@@ -1045,9 +1088,9 @@ function wireSheet(t){
       const c=$("fcap"); if(c){c.scrollIntoView({block:"center",behavior:reduceMotion()?"auto":"smooth"});c.focus({preventScroll:true});}
       return;
     }
-    const res=await mcSchedule(id,time,draft);
+    const res=await mcSchedule(id,time,draft,nets);
     if(res&&res.err){setStatus(errMsg(res.err),true);return;}
-    if(res&&res.tile){const s=res.tile.sched||{};setStatus(res.warn||((s.draft?"Envoyé en brouillon dans Metricool":"Programmé dans Metricool")+" : "+longLabel(s.date)+" à "+hm(s.time)+" ✓"),!!res.warn);}
+    if(res&&res.tile){delete mcPick[id];const s=res.tile.sched||{};setStatus(res.warn||((s.draft?"Envoyé en brouillon dans Metricool":"Programmé dans Metricool")+" ("+netsLabel(s.nets)+") : "+longLabel(s.date)+" à "+hm(s.time)+" ✓"),!!res.warn);}
   });
   on("mccancel","click",()=>{mcAsk=true;fillSheet(id,false);});
   on("mcno","click",()=>{mcAsk=false;fillSheet(id,false);});
@@ -1238,30 +1281,36 @@ function mcPanel(list){
   const nocap=list.filter(mcNoCap), send=list.filter(t=>!mcNoCap(t));
   const np=send.filter(t=>!isStory(t)).length, ns=send.length-np;
   const prev=$("mcAllTime")?$("mcAllTime").value:MC.time||"18:00", prevDraft=!!($("mcAllDraft")&&$("mcAllDraft").checked);
+  const pick=mcAllPick||(MC.pick&&MC.pick.post)||[], withStory=send.some(isStory)&&MC_NETS.some(x=>!x.story);
+  const netsBox=MC_NETS.length>1&&send.length?`<fieldset class="mcnets" id="mcAllNets"><legend>Réseaux</legend>${MC_NETS.map(x=>`<label class="check"><input type="checkbox" data-net="${esc(x.k)}"${pick.includes(x.k)?" checked":""}> ${esc(x.label)}</label>`).join("")}</fieldset>${withStory?`<p class="meta mcnote">Les stories partent sur Instagram et Facebook seulement.</p>`:""}`:"";
   const nl=nocap.length, nocapMsg=nl?`${nl===1?"1 post n'a pas de légende : il ne sera pas programmé":nl+" posts n'ont pas de légende : ils ne seront pas programmés"}. Ajoute ${nl===1?"sa":"leur"} légende dans ${nl===1?"sa":"leur"} fiche, puis relance.`:"";
   pnl.innerHTML=`<p style="margin:0">${send.length?`<b>${impCount(np,ns)}</b> à programmer sur <b>${esc(MC.brand)}</b> en ${esc(mn)} :`:`Rien à programmer en ${esc(mn)} pour l'instant.`}</p>
     <ul class="mclist">${list.map(t=>mcNoCap(t)?`<li class="nocap">${esc(label(t.date))} · ${esc(t.subject)} · <b>sans légende</b></li>`:`<li>${isStory(t)?'<span class="sb">Story</span>':""}${esc(label(t.date))} · ${esc(t.subject)}</li>`).join("")}</ul>
     ${nl?`<p class="mcerr" id="mcAllNoCap" role="alert">${nocapMsg}</p>`:""}
+    ${netsBox}
     <div class="mcrow">${send.length?`<label class="mct">Heure <input type="time" id="mcAllTime" value="${esc(prev)}"></label><label class="check"><input type="checkbox" id="mcAllDraft"${prevDraft?" checked":""}> Brouillon</label>
     <button class="btn sm" id="mcAllGo" type="button">Programmer ${impCount(np,ns)}</button>`:""}<button class="btn ghost sm" id="mcAllNo" type="button">${send.length?"Annuler":"Fermer"}</button></div>
     <p class="meta" id="mcAllMsg" style="margin:0"></p>`;
   pnl.hidden=false;
   $("mcAllNo").onclick=()=>{pnl.hidden=true;};
   if(!send.length)return;
+  const allNets=()=>$("mcAllNets")?[...$("mcAllNets").querySelectorAll("input[data-net]:checked")].map(x=>x.dataset.net):null;
+  if($("mcAllNets"))$("mcAllNets").onchange=()=>{mcAllPick=allNets();};
   $("mcAllGo").onclick=async()=>{
-    const time=$("mcAllTime").value, draft=$("mcAllDraft").checked;
+    const time=$("mcAllTime").value, draft=$("mcAllDraft").checked, nets=allNets();
     if(!/^\d{2}:\d{2}$/.test(time)){setStatus("Choisis une heure de publication.",true);return;}
+    if(nets&&!nets.length){setStatus("Coche au moins un réseau.",true);return;}
     mcRun=true; $("mcAllGo").disabled=true; $("mcAllNo").disabled=true;
-    let ok=0; const errs=nocap.map(t=>"« "+t.subject+" » : pas de légende");
+    let ok=0; const errs=nocap.map(t=>"« "+t.subject+" » : pas de légende"), warns=[];
     for(let i=0;i<send.length;i++){
       const t=send[i];
       $("mcAllMsg").textContent="Envoi à Metricool… "+(i+1)+" / "+send.length;
-      const res=await write(()=>api("tiles/"+t.id+"/schedule",{body:{time,draft}}).catch(e=>({err:e})));
-      if(res&&res.tile){putTile(res.tile);ok++;}
+      const res=await write(()=>api("tiles/"+t.id+"/schedule",{body:{time,draft,nets}}).catch(e=>({err:e})));
+      if(res&&res.tile){putTile(res.tile);ok++;if(res.warn)warns.push("« "+t.subject+" » : "+res.warn.replace(/^Pas /,"pas "));}
       else errs.push("« "+t.subject+" » : "+(res&&res.err?errMsg(res.err):"échec"));
     }
-    mcRun=false; pnl.hidden=true; rerender();
-    setStatus((ok?ok+" programmé"+(ok>1?"s":"")+" dans Metricool ✓":"Rien n'a été programmé.")+(errs.length?" "+errs.length+" non programmé"+(errs.length>1?"s":"")+" : "+errs.join(" · "):""),!!errs.length);
+    mcRun=false; mcAllPick=null; pnl.hidden=true; rerender();
+    setStatus((ok?ok+" programmé"+(ok>1?"s":"")+" dans Metricool ✓":"Rien n'a été programmé.")+(errs.length?" "+errs.length+" non programmé"+(errs.length>1?"s":"")+" : "+errs.join(" · ")+".":"")+(warns.length?" "+warns.join(" "):""),!!(errs.length||warns.length));
   };
 }
 if($("calMc"))$("calMc").onclick=()=>{

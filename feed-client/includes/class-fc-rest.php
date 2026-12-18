@@ -302,7 +302,8 @@ class FC_REST {
 			return self::deny();
 		}
 		$p       = self::params( $req );
-		$res     = FC_Metricool::schedule( $c['tile'], (string) ( $p['time'] ?? '' ), ! empty( $p['draft'] ) );
+		$nets    = isset( $p['nets'] ) && is_array( $p['nets'] ) ? array_map( 'sanitize_key', array_filter( $p['nets'], 'is_string' ) ) : null;
+		$res     = FC_Metricool::schedule( $c['tile'], (string) ( $p['time'] ?? '' ), ! empty( $p['draft'] ), $nets );
 		$version = FC_DB::bump( $c['feed']->id ); // même en cas d'erreur : une reprogrammation a pu retirer l'ancienne version.
 		if ( is_wp_error( $res ) ) {
 			return $res;

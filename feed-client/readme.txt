@@ -2,7 +2,7 @@
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.6.0
+Stable tag: 2.7.0
 License: GPLv2 or later
 
 Espace client clair et épuré : questionnaire de démarrage, stratégie, calendrier, feed Instagram et stories à valider, programmation dans Metricool, statistiques et bilan du mois.
@@ -12,7 +12,7 @@ Espace client clair et épuré : questionnaire de démarrage, stratégie, calend
 * Un espace par client, qui ne voit que le sien. Deux types d'espace : « Maison d'édition » (Feed à valider, Stories, Calendrier) ou « Client local » (Questionnaire, Stratégie, Calendrier, Feed à valider, Stories, Statistiques). Les onglets s'ajustent client par client.
 * Feed à valider : grille façon profil Instagram, validation en un clic, glisser-déposer. La fiche se ferme quand on clique sur « Enregistrer ».
 * Stories : une carte 9:16 par séquence (les écrans d'une journée). Le client la regarde en entier comme sur Instagram, puis la valide d'un coup ou demande des modifications. Les stories figurent aussi dans « À valider », le calendrier et l'e-mail récapitulatif, avec une étiquette « Story ».
-* Programmation dans Metricool (agence uniquement) : bouton « Programmer » sur les posts et stories validés, sur la marque Metricool de chaque espace, avec légende, heure, brouillon, reprogrammation et annulation. « Programmer les validés » envoie tout le mois d'un coup.
+* Programmation dans Metricool (agence uniquement) : bouton « Programmer » sur les posts et stories validés, sur la marque Metricool de chaque espace et sur les réseaux cochés (Instagram, Facebook, TikTok…), avec légende, heure, brouillon, reprogrammation et annulation. « Programmer les validés » envoie tout le mois d'un coup.
 * Commentaires sous chaque post, écrits par l'agence comme par le client, chacun signé de son nom et d'un badge.
 * Carrousels et vidéos : chaque post contient ses images (carrousel) ou sa vidéo, visibles directement dans sa fiche. Vidéos jusqu'à 300 Mo, envoyées en plusieurs morceaux.
 * Import Excel ou CSV des posts (modèle fourni), sans doublons à la réimportation.
@@ -43,6 +43,15 @@ Espace client clair et épuré : questionnaire de démarrage, stratégie, calend
 * Bilan du mois : pour une « Maison d'édition », cocher l'onglet Statistiques dans les réglages de l'espace.
 
 == Changelog ==
+
+= 2.7.0 =
+* Metricool : une case par réseau connecté à la marque (Instagram, Facebook, TikTok, LinkedIn, Threads, Bluesky, X). Un seul envoi pour tous les réseaux cochés ; la fiche affiche où le post est programmé.
+* Le choix des réseaux est retenu par espace, à part pour les posts et pour les stories ; réglable aussi dans les réglages de l'espace (« Réseaux cochés d'office »). Au départ : Instagram seul, comme avant.
+* Stories : Instagram et Facebook (story Facebook).
+* Un réseau qui ne peut pas prendre le post est grisé avec la raison (TikTok, LinkedIn, Bluesky : une vidéo seule ou des images seulement ; Bluesky et X : 4 visuels ; Bluesky : 300 caractères ; Threads : 500). Le serveur vérifie aussi.
+* « Programmer les validés » : réseaux choisis une fois pour le mois ; un réseau incompatible est laissé de côté pour le post concerné, et le message de fin le dit.
+* Réglages : la liste des marques affiche leurs réseaux. Pinterest, YouTube et Google Business Profile restent à programmer depuis Metricool.
+* Lecture des marques Metricool : réseaux lus dans la réponse actuelle de Metricool (« networksData ») comme dans l'ancienne.
 
 = 2.6.0 =
 * Bilan du mois dans l'onglet Statistiques : couverture, chiffres du mois comparés au précédent, évolution sur 12 mois, posts du mois (nombre, formats, jours de stories, miniatures), posts à la une, mot de l'agence et mois prochain.

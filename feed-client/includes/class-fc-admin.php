@@ -111,15 +111,22 @@ class FC_Admin {
 			$blog  = absint( preg_replace( '/\D/', '', (string) wp_unslash( $_POST['mc_blog'] ) ) );
 			$old   = FC_Metricool::conf( $id );
 			$label = $blog && $blog === $old['blog'] ? $old['label'] : '';
+			$nets  = null;
 			$list  = $blog ? FC_Metricool::brands() : array();
 			if ( ! is_wp_error( $list ) ) {
 				foreach ( $list as $b ) {
 					if ( $b['id'] === $blog ) {
 						$label = $b['label'];
+						$nets  = $b['nets'];
 					}
 				}
 			}
-			FC_Metricool::save_conf( $id, $blog, $label, sanitize_text_field( wp_unslash( $_POST['mc_time'] ?? '' ) ) );
+			FC_Metricool::save_conf( $id, $blog, $label, sanitize_text_field( wp_unslash( $_POST['mc_time'] ?? '' ) ), $nets );
+			// Réseaux cochés d'office : seulement s'ils concernent la marque déjà enregistrée (ils sont affichés pour elle).
+			if ( $blog && $blog === $old['blog'] && ! empty( $_POST['mc_pick_on'] ) ) {
+				$pick = array_map( 'sanitize_key', array_filter( (array) wp_unslash( $_POST['mc_pick'] ?? array() ), 'is_string' ) );
+				FC_Metricool::save_pick( $id, 'post', $pick ? $pick : null );
+			}
 		}
 		FC_DB::bump( $id );
 		wp_safe_redirect( self::url( array( 'edit' => $id, 'msg' => 'saved' ) ) );
@@ -368,12 +375,39 @@ class FC_Admin {
 				printf( '<option value="%d" selected>%s</option>', (int) $conf['blog'], esc_html( ( $conf['label'] ? $conf['label'] : 'Marque n° ' . $conf['blog'] ) . ' (introuvable dans ton compte)' ) );
 			}
 			foreach ( $brands as $b ) {
-				printf( '<option value="%d" %s>%s</option>', (int) $b['id'], selected( $conf['blog'], $b['id'], false ), esc_html( $b['label'] . ( $b['ig'] ? ' (@' . $b['ig'] . ')' : '' ) ) );
+				$nets = FC_Metricool::labels( $b['nets'] );
+				printf( '<option value="%d" %s>%s</option>', (int) $b['id'], selected( $conf['blog'], $b['id'], false ), esc_html( $b['label'] . ( $nets ? ' (' . implode( ', ', $nets ) . ')' : '' ) ) );
 			}
 			echo '</select> <a href="' . esc_url( self::url( array( 'edit' => $feed->id, 'mc_refresh' => 1 ) ) ) . '">Actualiser la liste</a>';
 		}
+		if ( $conf['blog'] ) {
+			self::metricool_nets( $feed->id );
+		}
 		echo '<p><label for="fc-mc-time">Heure de publication par défaut</label> <input id="fc-mc-time" name="mc_time" type="time" value="' . esc_attr( $conf['time'] ) . '"></p>';
 		echo '<p class="description">Le bouton « Programmer » apparaît dans la fiche des posts et stories validés, avec cette heure (modifiable). Le client ne le voit pas.</p>';
+	}
+
+	/** Les réseaux de la marque de l'espace, et ceux cochés d'office quand on programme un post. */
+	private static function metricool_nets( $feed_id ) {
+		$nets  = FC_Metricool::brand_nets( $feed_id );
+		$avail = FC_Metricool::usable( $nets );
+		$other = FC_Metricool::labels( array_diff( (array) $nets, $avail ) );
+		if ( ! $avail ) {
+			echo '<p id="fc-mc-nets" style="color:#b32d2e">Aucun réseau à programmer sur cette marque' . ( $other ? ' (' . esc_html( implode( ', ', $other ) ) . ' se programme' . ( count( $other ) > 1 ? 'nt' : '' ) . ' depuis Metricool)' : '' ) . ' : connecte-lui Instagram ou Facebook dans Metricool, puis clique sur « Actualiser la liste ».</p>';
+			return;
+		}
+		$pick = FC_Metricool::default_pick( FC_Metricool::conf( $feed_id ), $avail, false );
+		echo '<fieldset id="fc-mc-nets" style="margin-top:12px"><legend style="margin-bottom:6px">Réseaux cochés d’office quand tu programmes un post</legend>';
+		foreach ( $avail as $k ) {
+			// Le style de l'administration impose la marge des libellés : l'espace vient d'un conteneur.
+			printf( '<span style="display:inline-block;margin-right:20px"><label><input type="checkbox" name="mc_pick[]" value="%s" %s> %s</label></span>', esc_attr( $k ), checked( in_array( $k, $pick, true ), true, false ), esc_html( FC_Metricool::labels( array( $k ) )[0] ) );
+		}
+		echo '<input type="hidden" name="mc_pick_on" value="1"></fieldset>';
+		echo '<p class="description">Dans la fiche d’un post, tu peux toujours en cocher d’autres ; ton dernier choix devient celui par défaut. Les stories partent sur Instagram et Facebook seulement.';
+		if ( $other ) {
+			echo ' ' . esc_html( FC_Metricool::and_list( $other ) ) . ' : à programmer depuis Metricool (il y faut un tableau, un titre…).';
+		}
+		echo '</p>';
 	}
 
 	private static function edit_screen( $feed ) {
