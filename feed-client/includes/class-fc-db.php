@@ -112,6 +112,7 @@ class FC_DB {
   poster_id bigint(20) unsigned NULL,
   type varchar(10) NOT NULL DEFAULT 'image',
   name varchar(255) NULL,
+  stickers longtext NULL,
   PRIMARY KEY  (id),
   KEY tile_id (tile_id)
 ) $c;",
@@ -822,7 +823,17 @@ Avez-vous déjà des photos, vidéos, un logo ou une charte graphique ? Où les 
 			}
 			$out['video'] = $url;
 		}
+		// Stickers de l'écran d'une story (Storrito) : le client les voit aussi, pour valider la story entière.
+		$stk = FC_Storrito::stickers_of( $s );
+		if ( $stk ) {
+			$out['stk'] = $stk;
+		}
 		return $out;
+	}
+
+	public static function set_stickers( $slide_id, $stk ) {
+		global $wpdb;
+		$wpdb->update( self::t( 'slides' ), array( 'stickers' => $stk ? wp_json_encode( $stk, JSON_UNESCAPED_UNICODE ) : null ), array( 'id' => (int) $slide_id ) );
 	}
 
 	public static function review_js( $r ) {

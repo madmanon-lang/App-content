@@ -49,9 +49,12 @@ class FC_REST {
 		$r( '/tiles/(?P<tile>\d+)/slides', 'POST', 'upload_slide' );
 		$r( '/tiles/(?P<tile>\d+)/slides/order', 'POST', 'order_slides' );
 		$r( '/slides/(?P<slide>\d+)/delete', 'POST', 'delete_slide' );
+		$r( '/slides/(?P<slide>\d+)/stickers', 'POST', 'save_stickers' );
 		$r( '/tiles/(?P<tile>\d+)/review', 'POST', 'save_review' );
 		$r( '/tiles/(?P<tile>\d+)/schedule', 'POST', 'schedule_tile' );
 		$r( '/tiles/(?P<tile>\d+)/unschedule', 'POST', 'unschedule_tile' );
+		$r( '/tiles/(?P<tile>\d+)/storrito', 'POST', 'storrito_tile' );
+		$r( '/tiles/(?P<tile>\d+)/storrito/status', 'POST', 'storrito_status' );
 		$r( '/tiles/(?P<tile>\d+)/comments', 'POST', 'add_comment' );
 		$r( '/comments/(?P<comment>\d+)/delete', 'POST', 'delete_comment' );
 	}
@@ -324,6 +327,79 @@ class FC_REST {
 			return self::deny();
 		}
 		$res = FC_Metricool::cancel( $c['tile'] );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		return array(
+			'tile'    => FC_DB::tile_js( FC_DB::tile( (int) $c['tile']->id ) ),
+			'version' => FC_DB::bump( $c['feed']->id ),
+		);
+	}
+
+	/* ---------- Storrito : stories avec stickers (agence uniquement) ---------- */
+
+	/** Stickers d'un écran de story : { pos, items }. Une liste vide les retire. */
+	public static function save_stickers( WP_REST_Request $req ) {
+		$s = FC_DB::slide( (int) $req['slide'] );
+		if ( ! $s ) {
+			return new WP_Error( 'fc_not_found', 'Cet écran a été retiré entre-temps.', array( 'status' => 404 ) );
+		}
+		$c = self::tile_ctx( (int) $s->tile_id );
+		if ( is_wp_error( $c ) ) {
+			return $c;
+		}
+		if ( ! $c['manage'] ) {
+			return self::deny();
+		}
+		if ( 'story' !== $c['tile']->kind ) {
+			return new WP_Error( 'fc_st_kind', 'Les stickers se posent sur les stories.', array( 'status' => 400 ) );
+		}
+		$p   = self::params( $req );
+		$stk = FC_Storrito::clean_stickers( $p['stickers'] ?? null );
+		if ( is_wp_error( $stk ) ) {
+			return $stk;
+		}
+		FC_DB::set_stickers( (int) $s->id, $stk );
+		return array(
+			'tile'    => FC_DB::tile_js( FC_DB::tile( (int) $s->tile_id ) ),
+			'version' => FC_DB::bump( $c['feed']->id ),
+		);
+	}
+
+	public static function storrito_tile( WP_REST_Request $req ) {
+		$c = self::tile_ctx( $req['tile'] );
+		if ( is_wp_error( $c ) ) {
+			return $c;
+		}
+		if ( ! $c['manage'] ) {
+			return self::deny();
+		}
+		$p       = self::params( $req );
+		$screen  = isset( $p['screen'] ) && is_numeric( $p['screen'] ) ? (int) $p['screen'] : null; // la page envoie les écrans un par un
+		$res     = FC_Storrito::schedule( $c['tile'], (string) ( $p['time'] ?? '' ), isset( $p['fb'] ) ? ! empty( $p['fb'] ) : null, $screen );
+		$version = FC_DB::bump( $c['feed']->id ); // même en cas d'erreur : une reprogrammation a pu retirer l'ancienne version.
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		return array(
+			'tile'    => FC_DB::tile_js( FC_DB::tile( (int) $c['tile']->id ) ),
+			'warn'    => $res['warn'],
+			'warns'   => $res['warns'],
+			'next'    => $res['next'],
+			'version' => $version,
+		);
+	}
+
+	/** Où en est une story programmée sur Storrito, écran par écran, avec l'aperçu de chacun. */
+	public static function storrito_status( WP_REST_Request $req ) {
+		$c = self::tile_ctx( $req['tile'] );
+		if ( is_wp_error( $c ) ) {
+			return $c;
+		}
+		if ( ! $c['manage'] ) {
+			return self::deny();
+		}
+		$res = FC_Storrito::check( $c['tile'] );
 		if ( is_wp_error( $res ) ) {
 			return $res;
 		}
@@ -635,7 +711,8 @@ class FC_REST {
 		);
 		$old    = $replace ? FC_DB::slide( $replace ) : null;
 		if ( $old && (int) $old->tile_id === $tile_id ) {
-			$fields['pos'] = (float) $old->pos;
+			$fields['pos']      = (float) $old->pos;
+			$fields['stickers'] = $old->stickers ?? null; // le nouveau visuel garde les stickers de l'écran.
 			FC_DB::delete_slide( $old, $c['manage'] ? 0 : $uid );
 		}
 		FC_DB::add_slide( $tile_id, $fields );

@@ -134,6 +134,77 @@ const mcStale=t=>mcLive(t)&&(t.sched.changed.length>0||stateOf(t)!=="ok");
 // Prêt à programmer : validé, avec ses visuels, pas encore programmé, date pas encore passée.
 const mcCan=t=>t.kind!=="client"&&stateOf(t)==="ok"&&slidesOf(t).length>0&&!t.sched&&String(t.date)>=todayIso;
 
+/* ---------- Storrito : stories avec stickers ---------- */
+// BOOT.st n'existe que pour l'agence, Storrito connecté ; « on » : un compte Instagram est choisi pour l'espace.
+// Le client, lui, voit les stickers posés sur ses stories (slide.stk), en lecture seule.
+const ST=canManage&&BOOT.st&&BOOT.st.on?BOOT.st:null;
+const ST_SETUP=canManage&&BOOT.st&&!BOOT.st.on?(BOOT.st.setup||BOOT.admin||""):null;
+const stOn=t=>!!ST&&isStory(t);
+const STK=[["link","Lien","🔗"],["mention","Mention","@"],["group","Mention de groupe","@@"],["hashtag","Hashtag","#"],["location","Lieu","📍"],["poll","Sondage","☰"],["question","Question","?"],["quiz","Quiz","✓"],["countdown","Compte à rebours","⏱"],["slider","Curseur emoji","😍"],["music","Musique","♫"]];
+const STK_NAME=Object.fromEntries(STK.map(x=>[x[0],x[1]]));
+const STK_ICO=Object.fromEntries(STK.map(x=>[x[0],x[2]]));
+const STK_DESIGN={
+  link:[["default","Blanc"],["gray","Givré"],["black","Noir"],["rainbow","Arc-en-ciel"],["invisible","Invisible, sur un bouton du visuel"]],
+  mention:[["default","Blanc"],["gray","Givré"],["rainbow","Arc-en-ciel"],["invisible","Invisible, sur un nom du visuel"]],
+  hashtag:[["default","Blanc"],["gray","Givré"],["rainbow","Arc-en-ciel"],["invisible","Invisible, sur un hashtag du visuel"]],
+  location:[["default","Blanc"],["gray","Givré"],["rainbow","Arc-en-ciel"]],
+  music:[["simple","Simple"],["album-art","Pochette"],["vinyl","Vinyle"],["invisible","Invisible : la musique seule"]]
+};
+const STK_COLORS={poll:["black","pink","lavender","purple","orange","green","blue"],question:["white","black","pink","lavender","purple","orange","green","blue"],countdown:["black","white","purple","red","orange","yellow","green","blue"]};
+const COLOR_FR={black:"Noir",white:"Blanc",pink:"Rose",lavender:"Lavande",purple:"Violet",orange:"Orange",green:"Vert",blue:"Bleu",red:"Rouge",yellow:"Jaune"};
+const IG_HEX={black:"#0C1014",pink:"#FE0169",lavender:"#D402C6",purple:"#7536FA",orange:"#FF7A00",green:"#1DD04F",blue:"#0294F6",white:"#ffffff"};
+const CD_HEX={black:"#262626",white:"#ffffff",purple:"#a307ba",red:"#ed4956",orange:"#fd8d32",yellow:"#fdcb5c",green:"#70c050",blue:"#3897f0"};
+const SLIDER_COLORS=[["#ffffff","Blanc"],["#262626","Noir"],["#fe0169","Rose"],["#7536fa","Violet"],["#ff7a00","Orange"],["#1dd04f","Vert"],["#0294f6","Bleu"]];
+const STK_NEW={link:{url:"",text:"",design:"default"},mention:{user:"",design:"default"},group:{users:[]},hashtag:{tag:"",design:"default"},location:{name:"",design:"default"},poll:{q:"",opts:["Oui","Non"],color:"black"},question:{q:"Posez-moi vos questions",color:"white"},quiz:{q:"",opts:["",""],ok:0},countdown:{title:"",end:"",color:"black"},slider:{q:"",emoji:"😍",color:"#ffffff"},music:{search:"",design:"simple"}};
+const stkOf=x=>x&&x.stk&&Array.isArray(x.stk.items)&&x.stk.items.length?x.stk:null;
+const stkCount=t=>slidesOf(t).reduce((a,x)=>a+(stkOf(x)?x.stk.items.length:0),0);
+// Empreinte des stickers d'un écran : la visionneuse se redessine quand ils changent.
+const stkSig=x=>{const k=stkOf(x);if(!k)return"";const j=JSON.stringify(k);let h=0;for(let i=0;i<j.length;i++)h=(h*31+j.charCodeAt(i))|0;return j.length+"."+(h>>>0).toString(36);};
+const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,"");}catch(e){return String(u||"");}};
+const cdLabel=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(v||"");return m?Number(m[3])+" "+MONTHS[Number(m[2])-1]+" "+m[1]+" à "+hm(m[4]+":"+m[5]):"";};
+// Ce que dit un sticker, en quelques mots (liste de la fiche, description pour les lecteurs d'écran).
+function stkWord(s){
+  switch(s.t){
+    case"link":return s.text||hostOf(s.url);
+    case"mention":return"@"+s.user;
+    case"group":return(s.users||[]).map(u=>"@"+u).join(", ");
+    case"hashtag":return"#"+s.tag;
+    case"location":return s.name||"";
+    case"countdown":return[s.title,cdLabel(s.end)].filter(Boolean).join(", ");
+    case"music":return s.search||"";
+    default:return s.q||"";
+  }
+}
+// Aperçu simplifié d'un sticker, aux proportions d'une story de 1080 × 1920 (var(--u) : 1 px de la story).
+function stkVisual(s){
+  const d=s.design||"default";
+  if(d==="invisible")return `<span class="sk sk-inv" style="width:calc(var(--u)*${Number(s.w)||600});height:calc(var(--u)*${Number(s.h)||160})">${esc(STK_NAME[s.t])} invisible</span>`;
+  const pill=(cls,ico,txt)=>`<span class="sk sk-pill ${cls} d-${esc(d)}">${ico?`<i aria-hidden="true">${ico}</i>`:""}<span>${esc(txt)}</span></span>`;
+  switch(s.t){
+    case"link":return pill("sk-link","🔗",s.text||hostOf(s.url));
+    case"mention":return pill("sk-mention","","@"+s.user);
+    case"hashtag":return pill("sk-hashtag","","#"+s.tag);
+    case"location":return pill("sk-location","📍",s.name);
+    case"group":{const n=(s.users||[]).length;return `<span class="sk sk-group"><b>@</b>${(s.users||[]).slice(0,3).map(()=>"<i></i>").join("")}${n>3?`<em>+${n-3}</em>`:""}</span>`;}
+    case"poll":return `<span class="sk sk-card sk-poll">${s.q?`<span class="hd" style="background:${IG_HEX[s.color]||IG_HEX.black}">${esc(s.q)}</span>`:""}${(s.opts||[]).map(o=>`<span class="op">${esc(o)}</span>`).join("")}</span>`;
+    case"question":{const w=!s.color||s.color==="white";return `<span class="sk sk-card sk-question" style="background:${IG_HEX[s.color]||"#fff"};color:${w?"#262626":"#fff"}">${s.q?`<span class="qq">${esc(s.q)}</span>`:""}<span class="in">Écrivez quelque chose…</span></span>`;}
+    case"quiz":return `<span class="sk sk-card sk-quiz"><span class="hd">${esc(s.q)}</span>${(s.opts||[]).map((o,k)=>`<span class="op${k===Number(s.ok)?" ok":""}"><b>${"ABCD"[k]}</b>${esc(o)}</span>`).join("")}</span>`;
+    case"countdown":{const l=s.color==="white"||s.color==="yellow";return `<span class="sk sk-card sk-cd" style="background:${CD_HEX[s.color]||CD_HEX.black};color:${l?"#262626":"#fff"}"><span class="tt">${esc(s.title||"Compte à rebours")}</span><span class="dd">${esc(cdLabel(s.end))}</span></span>`;}
+    case"slider":return `<span class="sk sk-card sk-slider" style="background:${esc(s.color||"#ffffff")};color:${esc(s.tcolor||"#000000")}">${s.q?`<span class="qq">${esc(s.q)}</span>`:""}<span class="bar"><i>${esc(s.emoji||"😍")}</i></span></span>`;
+    case"music":return d==="album-art"||d==="vinyl"?`<span class="sk sk-card sk-album${d==="vinyl"?" vinyl":""}"><span class="cover"></span><span class="tt">♫ ${esc(s.search)}</span></span>`:pill("sk-music","♫",s.search);
+  }
+  return "";
+}
+// Calque des stickers d'un écran : en colonne (en haut, au milieu ou en bas), ou placés à la main (centre en x, y).
+// edit : l'aperçu de l'éditeur, où l'on fait glisser les stickers.
+function stkLayer(x,edit){
+  const k=stkOf(x); if(!k)return"";
+  const all=k.items.map((s,i)=>({s,i})), col=all.filter(o=>o.s.x==null), free=all.filter(o=>o.s.x!=null);
+  const w=o=>`<span class="stk-w" data-si="${o.i}"${edit?` title="${esc(STK_NAME[o.s.t])} : fais-le glisser pour le placer"`:""}>${stkVisual(o.s)}</span>`;
+  const desc=k.items.map(s=>STK_NAME[s.t].toLowerCase()+(stkWord(s)?" « "+stkWord(s)+" »":"")).join(", ");
+  return `<div class="stk${edit?" edit":""}" role="img" aria-label="${esc("Stickers : "+desc)}">${col.length?`<div class="stk-col at-${esc(k.pos||"bottom")}">${col.map(w).join("")}</div>`:""}${free.map(o=>`<div class="stk-free" style="left:${(o.s.x/10.8).toFixed(3)}%;top:${(o.s.y/19.2).toFixed(3)}%">${w(o)}</div>`).join("")}</div>`;
+}
+
 /* ---------- échanges avec WordPress ---------- */
 function apiUrl(path,query){
   let u=BOOT.rest+path;
@@ -379,7 +450,8 @@ function tileInner(t,i){
 function mcTag(t){
   if(!mcLive(t))return"";
   const s=t.sched, bad=mcStale(t);
-  return `<span class="tag-mc${bad?" bad":""}" title="${bad?"À reprogrammer dans Metricool":(s.draft?"Brouillon Metricool":"Programmé dans Metricool")+" : "+esc(label(s.date))+" à "+esc(hm(s.time))+" · "+esc(netsLabel(s.nets))}">${SVG.clock}${esc(s.time)}</span>`;
+  const tip=s.via==="storrito"?(bad?"À reprogrammer sur Storrito":"Programmée sur Storrito : "+esc(label(s.date))+" à "+esc(hm(s.time))+" · @"+esc(s.user)):bad?"À reprogrammer dans Metricool":(s.draft?"Brouillon Metricool":"Programmé dans Metricool")+" : "+esc(label(s.date))+" à "+esc(hm(s.time))+" · "+esc(netsLabel(s.nets));
+  return `<span class="tag-mc${bad?" bad":""}" title="${tip}">${SVG.clock}${esc(s.time)}</span>`;
 }
 // Nombre de commentaires ; en rose quand le dernier vient de l'autre côté (une réponse est attendue).
 function noteTag(t){
@@ -608,7 +680,7 @@ function viewerHtml(t){
   const r0=sl[0].w&&sl[0].h?sl[0].w/sl[0].h:.75, r=st?.5625:Math.min(1.91,Math.max(.5625,r0));
   const label=st?"Story de "+n+" écran"+(n>1?"s":""):n>1?"Carrousel de "+n+" visuels":sl[0].type==="video"?"Vidéo":"Visuel";
   return `<div class="viewer${n>1?" multi":""}${st?" story":""}" id="viewer" data-key="${key}" tabindex="0" role="region" aria-roledescription="carrousel" aria-label="${label}" style="--vr:${r.toFixed(4)}">
-    <div class="track" id="track">${sl.map((x,i)=>`<div class="slide" role="group" aria-label="${i+1} sur ${n}">${x.type==="video"?`<button class="vplay" type="button" data-i="${i}" aria-label="Lire la vidéo${x.name?" "+esc(x.name):""}"><img alt="" decoding="async" ${i<2?"src":"data-src"}="${esc(x.full)}"><span class="pl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg></span><span class="vlab">Vidéo</span></button>`:`<img alt="" decoding="async" ${i<2?"src":"data-src"}="${esc(x.full)}">`}</div>`).join("")}</div>
+    <div class="track" id="track">${sl.map((x,i)=>`<div class="slide" role="group" aria-label="${i+1} sur ${n}"${st?` data-stk="${esc(stkSig(x))}"`:""}>${x.type==="video"?`<button class="vplay" type="button" data-i="${i}" aria-label="Lire la vidéo${x.name?" "+esc(x.name):""}"><img alt="" decoding="async" ${i<2?"src":"data-src"}="${esc(x.full)}"><span class="pl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg></span><span class="vlab">Vidéo</span></button>`:`<img alt="" decoding="async" ${i<2?"src":"data-src"}="${esc(x.full)}">`}${st?stkLayer(x):""}</div>`).join("")}</div>
     ${n>1?`<button class="vnav prev" id="vprev" type="button" aria-label="Visuel précédent">‹</button><button class="vnav next" id="vnext" type="button" aria-label="Visuel suivant">›</button><span class="vcount" id="vcount" aria-hidden="true">1 / ${n}</span><div class="${st?"vbars":"vdots"}" id="vdots">${sl.map((_,i)=>`<button type="button" data-go="${i}" aria-label="Visuel ${i+1}"></button>`).join("")}</div>`:""}
     <a class="vzoom" id="vzoom" href="${esc(sl[0].type==="video"?sl[0].video:sl[0].full)}" target="_blank" rel="noopener" title="Agrandir" aria-label="Agrandir">⤢</a>
   </div>`;
@@ -650,6 +722,7 @@ function wireViewer(t){
     const x=sl[i]; if(x&&$("vzoom"))$("vzoom").href=x.type==="video"?x.video:x.full;
     $$("#strip .sthumb[data-sid]").forEach((b,k)=>b.classList.toggle("cur",k===i));
     const a=$("slideacts"); if(a)a.innerHTML=actsHtml(t);
+    const sb=$("stkbox"); if(sb&&sl[i]&&sb.dataset.sid!==String(sl[i].id))paintStk(t.id);
   };
   const go=i=>{i=Math.max(0,Math.min(n-1,i));tr.scrollTo({left:i*tr.clientWidth,behavior:reduceMotion()?"auto":"smooth"});if(!tr.clientWidth)show(i);};
   viewerGo=go;
@@ -665,10 +738,18 @@ function wireViewer(t){
   const start=Math.min(vIdx,n-1); show(start);
   if(start)requestAnimationFrame(()=>{tr.scrollLeft=start*tr.clientWidth;});
 }
+// Les stickers changent sans que la visionneuse soit redessinée : elle reste sur l'écran en cours.
+function paintViewerStk(t,v){
+  const tr=v.querySelector(".track"); if(!tr||!isStory(t))return;
+  const sl=slidesOf(t);
+  [...tr.children].forEach((s,i)=>{const x=sl[i]; if(!x)return; const h=stkLayer(x), sig=stkSig(x);
+    if((s.dataset.stk||"")===sig)return; s.dataset.stk=sig;
+    const old=s.querySelector(":scope > .stk"); if(old)old.remove(); if(h)s.insertAdjacentHTML("beforeend",h);});
+}
 // Remet la visionneuse en place sans la redessiner si ses visuels n'ont pas changé (elle reste sur le même visuel).
 function mountViewer(t,keep){
   const slot=$("vslot"); if(!slot)return;
-  if(keep){const tr=keep.querySelector(".track"), x=tr?tr.scrollLeft:0;slot.replaceWith(keep);if(tr)tr.scrollLeft=x;return;}
+  if(keep){const tr=keep.querySelector(".track"), x=tr?tr.scrollLeft:0;slot.replaceWith(keep);if(tr)tr.scrollLeft=x;paintViewerStk(t,keep);return;}
   slot.insertAdjacentHTML("afterend",viewerHtml(t)); slot.remove(); wireViewer(t);
 }
 
@@ -679,7 +760,7 @@ let pressAt=0, sheetLater=false;
 $("sheet").addEventListener("pointerdown",()=>{pressAt=Date.now();},true);
 const pressEnd=()=>{if(!pressAt)return;setTimeout(()=>{pressAt=0;if(sheetLater){sheetLater=false;if($("dlg").open&&openId)fillSheet(openId,true);}},0);};
 ["pointerup","pointercancel","dragend"].forEach(n=>addEventListener(n,pressEnd,true));
-function openSheet(id){if(id!==openId){vIdx=0;rmAsk=null;cdelAsk=null;mcAsk=false;mcCapErr=null;}openId=id;confirmDel=false;fillSheet(id,false);if(!$("dlg").open)$("dlg").showModal();}
+function openSheet(id){if(id!==openId){vIdx=0;rmAsk=null;cdelAsk=null;mcAsk=false;mcCapErr=null;stAsk=false;stkEd=null;}openId=id;confirmDel=false;fillSheet(id,false);if(!$("dlg").open)$("dlg").showModal();}
 $("close").onclick=()=>$("dlg").close();
 $("dlg").addEventListener("close",()=>{openId=null;if($("vbox").open)$("vbox").close();});
 
@@ -816,13 +897,13 @@ function openStory(t,i){
     $("stNum").textContent=(k+1)+" / "+n;
     $("lbPrev").disabled=k<=0; $("lbNext").disabled=false;
     if(x.type==="video"){
-      media.innerHTML=`<video playsinline preload="auto" poster="${esc(x.full)}" src="${esc(x.video)}"></video>`;
+      media.innerHTML=`<video playsinline preload="auto" poster="${esc(x.full)}" src="${esc(x.video)}"></video>`+stkLayer(x);
       const v=vid=media.querySelector("video"); v.muted=stMuted;
       v.addEventListener("ended",()=>{if(vid===v)next();});
       v.addEventListener("error",()=>{if(vid!==v)return;vid=null;media.innerHTML=`<img alt="" src="${esc(x.full)}"><p class="vbox-err st-err">Ce navigateur ne sait pas lire cette vidéo. <a href="${esc(x.video)}" download>Télécharger la vidéo</a></p>`;acc=0;t0=performance.now();});
       play();
     }else{
-      media.innerHTML=`<img alt="" src="${esc(x.full)}">`;
+      media.innerHTML=`<img alt="" src="${esc(x.full)}">`+stkLayer(x);
     }
     const nx=sl[k+1]; if(nx){const im=new Image();im.src=nx.full;}
     $("stMute").hidden=x.type!=="video";
@@ -885,7 +966,7 @@ function fillSheet(id,refresh){
   if(refresh&&pressAt&&Date.now()-pressAt<3000){sheetLater=true;return;}
   // pendant une saisie, ne pas écraser les champs en cours
   const ae=root.activeElement;
-  if(refresh&&ae&&$("sheet").contains(ae)&&(ae.tagName==="TEXTAREA"||/^(text|url|date|time)$/.test(ae.type||"")))return;
+  if(refresh&&ae&&$("sheet").contains(ae)&&(ae.tagName==="TEXTAREA"||ae.tagName==="SELECT"||/^(text|url|date|time|number|datetime-local)$/.test(ae.type||"")))return;
   const old=$("viewer"), keep=old&&old.dataset.key===viewerKey(t)?old:null;
   const st=isStory(t), ns=slidesOf(t).length;
   const others=todoAll().filter(x=>x.id!==id);
@@ -906,6 +987,7 @@ function fillSheet(id,refresh){
       <div class="field" style="flex:0 0 170px"><label for="fdate">Date</label><input id="fdate" type="date" value="${esc(t.date)}"></div>
       <div class="field" style="flex:1 1 200px"><label for="fsubj">${st?"Titre de la story":"Titre du post"}</label><input id="fsubj" type="text" value="${esc(t.subject)}"></div>
     </div>
+    ${stkBoxHtml(t)}
     ${st?"":`<label class="check"><input type="checkbox" id="fclient" ${t.kind==="client"?"checked":""}> ${esc(clientLabel())}</label>
     <div class="field">
       <span class="lab">Format</span>
@@ -924,9 +1006,9 @@ function fillSheet(id,refresh){
       <span class="meta" id="rmeta">${r.at?"Mis à jour"+(r.byName?" par "+esc(r.byName):"")+" le "+when(r.at):""}</span>
       ${others.length?`<button class="btn ghost sm next" id="rnext" type="button">${isStory(others[0])?"Story suivante à valider →":"Publication suivante à valider →"}</button>`:""}
     </div>`}
-    ${mcBoxHtml(t)}
+    ${stOn(t)?stBoxHtml(t):mcBoxHtml(t)+(st&&ST_SETUP?`<p class="meta sthint">Pour poser des stickers sur cette story (lien, sondage, musique…) et la programmer avec, choisis son compte Instagram Storrito dans les <a href="${esc(ST_SETUP)}" target="_blank" rel="noopener">réglages de l'espace</a>.</p>`:"")}
     ${commentsHtml(t)}
-    ${canManage?`<div class="confirm" id="delzone">${confirmDel?`${st?"Supprimer cette story et ses écrans ?":"Supprimer ce post et son visuel ?"}${mcLive(t)?(st?" Elle sera aussi retirée de Metricool.":" Il sera aussi retiré de Metricool."):""} <button class="btn danger sm" id="delyes" type="button">Oui, supprimer</button><button class="btn ghost sm" id="delno" type="button">Annuler</button>`:`<button class="btn danger sm" id="del" type="button">${st?"Supprimer la story":"Supprimer le post"}</button>`}</div>`:""}
+    ${canManage?`<div class="confirm" id="delzone">${confirmDel?`${st?"Supprimer cette story et ses écrans ?":"Supprimer ce post et son visuel ?"}${mcLive(t)?(st?" Elle sera aussi retirée de "+(t.sched.via==="storrito"?"Storrito":"Metricool")+".":" Il sera aussi retiré de Metricool."):""} <button class="btn danger sm" id="delyes" type="button">Oui, supprimer</button><button class="btn ghost sm" id="delno" type="button">Annuler</button>`:`<button class="btn danger sm" id="del" type="button">${st?"Supprimer la story":"Supprimer le post"}</button>`}</div>`:""}
   </div>`;
   mountViewer(t,keep);
   const th=$("thread"); if(th)th.scrollTop=th.scrollHeight;
@@ -968,6 +1050,236 @@ function mcBoxHtml(t){
   h+=`<p class="meta" style="margin:0">Le ${esc(longLabel(t.date))} sur <b>${esc(MC.brand)}</b>${nets.length<2?" ("+esc(netsLabel(nets.map(x=>x.k)))+")":""}${st&&n>1?` : ${n} stories, à une minute d'écart`:""}.</p>`;
   if(mcCapErr===t.id)h+=`<p class="mcerr" id="mcnocap" role="alert">${NOCAP}</p>`;
   return h+`</div>`;
+}
+/* ---------- stickers d'un écran de story (agence, compte Storrito choisi) ---------- */
+let stkEd=null; // sticker en cours de saisie : { tid, sid, i (rang, ou "new"), d (brouillon) }
+function stkBoxHtml(t){
+  if(!stOn(t))return"";
+  const sl=slidesOf(t), n=sl.length; if(!n)return"";
+  const i=Math.min(vIdx,n-1), x=sl[i], k=stkOf(x), items=k?k.items:[], no=ST.unsupported||[];
+  if(stkEd&&(stkEd.tid!==t.id||stkEd.sid!==x.id))stkEd=null;
+  const ed=stkEd, pos=(k&&k.pos)||"bottom";
+  const row=(s,j)=>`<li class="sk-row${ed&&ed.i===j?" on":""}"><div class="sk-line"><span class="sk-ic" aria-hidden="true">${esc(STK_ICO[s.t])}</span><span class="sk-sum"><b>${esc(STK_NAME[s.t])}</b>${stkWord(s)?" "+esc(stkWord(s)):""}${s.x!=null?' <span class="sk-tag">placé à la main</span>':""}${no.includes(s.t)?` <span class="sk-tag bad">pas proposé à @${esc(ST.user)}</span>`:""}</span><span class="sk-acts">${ed&&ed.i===j?"":`<button class="linkbtn" type="button" data-sk="edit" data-i="${j}">Modifier</button>`}${j>0?`<button class="sk-mv" type="button" data-sk="up" data-i="${j}" aria-label="Monter ce sticker">↑</button>`:""}${j<items.length-1?`<button class="sk-mv" type="button" data-sk="down" data-i="${j}" aria-label="Descendre ce sticker">↓</button>`:""}<button class="linkbtn" type="button" data-sk="rm" data-i="${j}">Retirer</button></span></div>${ed&&ed.i===j?stkFormHtml(ed.d):""}</li>`;
+  const add=ed&&ed.i==="new"?`<div class="sk-new"><p class="sk-newt">Nouveau sticker : ${esc(STK_NAME[ed.d.t].toLowerCase())}</p>${stkFormHtml(ed.d)}</div>`
+    :items.length<8?`<div class="field"><label for="stkAdd">Ajouter un sticker</label><select id="stkAdd"><option value="">Choisir…</option>${STK.map(([v,l])=>`<option value="${v}"${no.includes(v)?" disabled":""}>${l}${no.includes(v)?" (pas proposé à ce compte)":""}</option>`).join("")}</select></div>`
+    :`<p class="meta" style="margin:0">8 stickers au plus par écran.</p>`;
+  return `<div class="box stkbox" id="stkbox" data-sid="${esc(x.id)}">
+    <h3>Stickers${n>1?` <span class="sk-n">· écran ${i+1} sur ${n}</span>`:""}</h3>
+    <div class="stk-ed">
+      <div class="stk-prev" id="stkPrev"><img alt="" src="${esc(x.thumb||x.full)}" draggable="false"><span class="safe" aria-hidden="true"></span>${stkLayer(x,true)}</div>
+      <div class="stk-side">
+        ${items.length?`<ol class="sk-list" id="stkList">${items.map(row).join("")}</ol>`:`<p class="meta" style="margin:0">Aucun sticker sur cet écran.</p>`}
+        ${add}
+        ${items.some(s=>s.x==null)?`<div class="field"><span class="lab">Stickers en colonne</span><div class="seg" id="stkPos" role="group" aria-label="Position des stickers en colonne">${[["top","En haut"],["center","Au milieu"],["bottom","En bas"]].map(([v,l])=>`<button type="button" data-pos="${v}" aria-pressed="${pos===v}">${l}</button>`).join("")}</div></div>`:""}
+      </div>
+    </div>
+    <p class="meta" style="margin:0">${n>1?"Change d'écran dans la visionneuse pour poser ses stickers. ":""}Fais glisser un sticker dans l'aperçu pour le placer où tu veux ; le cadre en pointillés montre la partie qu'Instagram ne recouvre pas. Le client voit les stickers sur sa story.</p>
+  </div>`;
+}
+function stkFormHtml(d){
+  const f=(id,lab,inp)=>`<div class="field"><label for="${id}">${lab}</label>${inp}</div>`;
+  const txt=(k,lab,ph,max,type,extra)=>f("skf-"+k,lab,`<input id="skf-${k}" data-f="${k}" type="${type||"text"}" value="${esc(d[k]??"")}"${ph?` placeholder="${esc(ph)}"`:""}${max?` maxlength="${max}"`:""}${extra||""}>`);
+  const sel=(k,lab,opts)=>f("skf-"+k,lab,`<select id="skf-${k}" data-f="${k}">${opts.map(([v,l])=>`<option value="${esc(v)}"${String(d[k])===String(v)?" selected":""}>${esc(l)}</option>`).join("")}</select>`);
+  const opts=()=>`<div class="field"><span class="lab">Réponses (2 à 4)</span><div class="sk-opts">${[0,1,2,3].map(j=>`<input data-o="${j}" type="text" maxlength="30" value="${esc((d.opts||[])[j]||"")}" placeholder="Réponse ${j+1}${j>1?" (facultative)":""}" aria-label="Réponse ${j+1}">`).join("")}</div></div>`;
+  const colors=k=>sel("color","Couleur",STK_COLORS[k].map(c=>[c,COLOR_FR[c]]));
+  let h="";
+  switch(d.t){
+    case"link":h=txt("url","Adresse du lien","https://…",2000,"url")+txt("text","Texte du sticker",hostOf(d.url)||"Réserver",40);break;
+    case"mention":h=txt("user","Compte Instagram (sans @)","nomducompte",31);break;
+    case"group":h=f("skf-users","Comptes Instagram, de 2 à 20, séparés par des virgules",`<input id="skf-users" data-f="users" type="text" value="${esc(Array.isArray(d.users)?d.users.join(", "):d.users||"")}" placeholder="anna, ben, carla">`);break;
+    case"hashtag":h=txt("tag","Hashtag (sans #)","colmar",61);break;
+    case"location":h=txt("name","Lieu","Colmar",80);break;
+    case"poll":h=txt("q","Question (facultative)","Plutôt…",80)+opts()+colors("poll");break;
+    case"question":h=txt("q","Question","Posez-moi vos questions",80)+colors("question");break;
+    case"quiz":h=txt("q","Question","",80)+opts()+sel("ok","Bonne réponse",[0,1,2,3].map(j=>[j,"Réponse "+(j+1)+((d.opts||[])[j]?" : "+d.opts[j]:"")]));break;
+    case"countdown":h=txt("title","Titre","Lancement",30)+txt("end","Fin du compte à rebours","",0,"datetime-local")+colors("countdown");break;
+    case"slider":h=txt("q","Question (facultative)","",80)+txt("emoji","Emoji","😍",12)+sel("color","Couleur du curseur",SLIDER_COLORS);break;
+    case"music":h=txt("search","Titre et artiste","Beautiful Day U2",100)+`<p class="meta" style="margin:0">Storrito cherche la chanson sur Instagram juste avant la publication. Un compte professionnel n'a que la bibliothèque libre de droits de Meta. Une image avec musique devient une vidéo de 15 secondes.</p>`;break;
+  }
+  if(STK_DESIGN[d.t])h+=sel("design","Style",STK_DESIGN[d.t]);
+  if(d.design==="invisible")h+=`<div class="row">${txt("w","Largeur (px)","600",0,"number",' min="120" max="1000" step="10"')}${txt("h","Hauteur (px)","160",0,"number",' min="120" max="1000" step="10"')}</div><p class="meta" style="margin:0">Zone cliquable sans dessin, posée sur ce que montre déjà le visuel (un bouton, un nom). Les tailles sont en pixels de la story (1080 × 1920). Fais-la glisser dans l'aperçu pour la placer.</p>`;
+  return `<div class="sk-form" id="stkForm">${h}<p class="mcerr" id="stkErr" role="alert"${d._err?"":" hidden"}>${esc(d._err||"")}</p><div class="row"><button class="btn sm" type="button" data-sk="ok">${d._new?"Ajouter":"Enregistrer"}</button><button class="btn ghost sm" type="button" data-sk="cancel">Annuler</button></div></div>`;
+}
+// Le brouillon devient un sticker prêt à enregistrer ; err : ce qui manque, dit comme le serveur.
+function stkFromDraft(d){
+  const s={t:d.t}, tr=v=>String(v??"").trim();
+  if(STK_DESIGN[d.t])s.design=d.design||STK_DESIGN[d.t][0][0];
+  const user=v=>tr(v).replace(/^@/,"");
+  const okUser=v=>/^[A-Za-z0-9._]{1,30}$/.test(v);
+  let err="";
+  switch(d.t){
+    case"link":s.url=tr(d.url);s.text=tr(d.text);if(!/^https?:\/\/[^\s/.]+(\.[^\s/.]+)+/i.test(s.url))err="L'adresse du lien doit commencer par https://.";break;
+    case"mention":s.user=user(d.user);if(!okUser(s.user))err="Écris le nom du compte Instagram, sans espace (lettres, chiffres, point, tiret bas).";break;
+    case"group":{const seen=new Set();s.users=(Array.isArray(d.users)?d.users:String(d.users||"").split(/[,;\s]+/)).map(user).filter(u=>u&&!seen.has(u.toLowerCase())&&seen.add(u.toLowerCase()));if(s.users.some(u=>!okUser(u)))err="Un des comptes n'est pas un nom Instagram valable.";else if(s.users.length<2||s.users.length>20)err="De 2 à 20 comptes Instagram différents.";break;}
+    case"hashtag":s.tag=tr(d.tag).replace(/^#/,"");if(!/^[\p{L}\p{N}_]{1,60}$/u.test(s.tag))err="Un hashtag s'écrit d'un seul mot, sans espace ni ponctuation.";break;
+    case"location":s.name=tr(d.name);if(!s.name)err="Écris le nom du lieu.";break;
+    case"poll":case"quiz":s.q=tr(d.q);s.opts=(d.opts||[]).map(tr).filter(Boolean).slice(0,4);if(d.t==="poll")s.color=d.color||"black";else{s.ok=Math.min(Number(d.ok)||0,Math.max(0,s.opts.length-1));if(!s.q)err="Écris la question.";}if(!err&&s.opts.length<2)err="Il faut au moins deux réponses.";break;
+    case"question":s.q=tr(d.q);s.color=d.color||"white";break;
+    case"countdown":s.title=tr(d.title);s.end=tr(d.end).slice(0,16);s.color=d.color||"black";if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s.end))err="Choisis la date et l'heure de fin.";else if(new Date(s.end)<=new Date())err="La fin du compte à rebours est déjà passée.";break;
+    case"slider":s.q=tr(d.q);s.emoji=tr(d.emoji)||"😍";s.color=d.color||"#ffffff";s.tcolor=s.color==="#ffffff"?"#000000":"#ffffff";break;
+    case"music":s.search=tr(d.search);if(!s.search)err="Écris le titre et l'artiste de la chanson.";break;
+  }
+  if(d.x!=null&&d.y!=null){s.x=d.x;s.y=d.y;}
+  if(s.design==="invisible"){s.w=Math.min(1000,Math.max(120,Number(d.w)||600));s.h=Math.min(1000,Math.max(120,Number(d.h)||160));}
+  return {s,err};
+}
+// Enregistre les stickers d'un écran : affichés tout de suite, remis comme avant si le serveur refuse.
+async function stkSave(tid,sid,items,pos,msg){
+  const t=tiles.find(x=>x.id===tid), x=t&&slidesOf(t).find(y=>y.id===sid); if(!x)return false;
+  const old=x.stk, stk=items.length?{pos:pos||"bottom",items}:null;
+  if(stk)x.stk=stk; else delete x.stk;
+  rerender();
+  const res=await write(()=>api("slides/"+sid+"/stickers",{body:{stickers:stk||{items:[]}}}).catch(e=>({err:e})));
+  if(res&&res.tile){putTile(res.tile);rerender();if(msg)setStatus(msg);return true;}
+  if(old)x.stk=old; else delete x.stk;
+  rerender(); setStatus(res&&res.err?errMsg(res.err):"Les stickers n'ont pas été enregistrés.",true);
+  return false;
+}
+function paintStk(tid){
+  const t=tiles.find(x=>x.id===tid), b=$("stkbox"); if(!t||!b)return;
+  b.outerHTML=stkBoxHtml(t); wireStk(t);
+}
+function wireStk(t){
+  const box=$("stkbox"); if(!box)return;
+  const id=t.id, sid=box.dataset.sid, x=slidesOf(t).find(y=>String(y.id)===sid); if(!x)return;
+  // L'écran est relu à chaque fois : un enregistrement remplace la story (et ses écrans) dans la liste.
+  const cur=()=>{const tt=tiles.find(z=>z.id===id);return (tt&&slidesOf(tt).find(y=>String(y.id)===sid))||x;};
+  const items=()=>{const k=stkOf(cur());return k?k.items.map(s=>({...s})):[];};
+  const pos=()=>{const k=stkOf(cur());return (k&&k.pos)||"bottom";};
+  const sync=()=>{
+    const fm=$("stkForm"); if(!fm||!stkEd)return;
+    fm.querySelectorAll("[data-f]").forEach(el=>{stkEd.d[el.dataset.f]=el.value;});
+    if(fm.querySelector("[data-o]"))stkEd.d.opts=[...fm.querySelectorAll("[data-o]")].map(el=>el.value);
+  };
+  box.addEventListener("input",e=>{if(e.target.closest("#stkForm"))sync();});
+  box.addEventListener("change",e=>{
+    if(e.target.id==="stkAdd"){const v=e.target.value;if(!v)return;stkEd={tid:id,sid:x.id,i:"new",d:{t:v,...JSON.parse(JSON.stringify(STK_NEW[v])),_new:true}};paintStk(id);const f=$("stkForm");const first=f&&f.querySelector("input,select");if(first)first.focus();return;}
+    if(e.target.closest("#stkForm")){sync();if(e.target.dataset.f==="design")paintStk(id);}
+  });
+  box.addEventListener("click",async e=>{
+    const pb=e.target.closest("[data-pos]");
+    if(pb){if(pb.dataset.pos!==pos())stkSave(id,x.id,items(),pb.dataset.pos);return;}
+    const b=e.target.closest("[data-sk]"); if(!b)return;
+    const a=b.dataset.sk, j=Number(b.dataset.i), list=items();
+    if(a==="edit"){stkEd={tid:id,sid:x.id,i:j,d:JSON.parse(JSON.stringify(list[j]))};paintStk(id);const f=$("stkForm");const first=f&&f.querySelector("input,select");if(first)first.focus();}
+    else if(a==="cancel"){stkEd=null;paintStk(id);}
+    else if(a==="rm"){list.splice(j,1);if(stkEd&&stkEd.i!=="new")stkEd=null;stkSave(id,x.id,list,pos(),"Sticker retiré.");}
+    else if(a==="up"||a==="down"){const k=a==="up"?j-1:j+1;[list[j],list[k]]=[list[k],list[j]];stkEd=null;stkSave(id,x.id,list,pos());}
+    else if(a==="ok"&&stkEd){
+      sync();
+      const {s,err}=stkFromDraft(stkEd.d);
+      if(!err&&s.t==="music"&&list.some((y,k)=>y.t==="music"&&k!==stkEd.i)){stkEd.d._err="Une seule musique par écran.";paintStk(id);return;}
+      if(err){stkEd.d._err=err;paintStk(id);const m=$("stkErr");if(m)m.scrollIntoView({block:"nearest"});return;}
+      const isNew=stkEd.i==="new"; if(isNew)list.push(s); else list[stkEd.i]=s;
+      const keep=stkEd; stkEd=null;
+      const ok=await stkSave(id,x.id,list,pos(),isNew?"Sticker ajouté ✓":"Sticker enregistré ✓");
+      if(!ok){stkEd=keep;delete keep.d._err;paintStk(id);}
+    }
+  });
+  // Glisser un sticker dans l'aperçu : il est placé à la main (son centre, en pixels de la story, dans la zone visible).
+  const prev=$("stkPrev"); if(!prev)return;
+  prev.querySelectorAll(".stk-w").forEach(el=>{
+    el.addEventListener("pointerdown",e=>{
+      if(e.button)return;
+      e.preventDefault();
+      const r=prev.getBoundingClientRect(), b=el.getBoundingClientRect(), i=Number(el.dataset.si);
+      const hw=b.width/r.width*540, hh=b.height/r.height*960; // demi-taille du sticker, en pixels de la story
+      let cx=(b.left+b.width/2-r.left)/r.width*1080, cy=(b.top+b.height/2-r.top)/r.height*1920;
+      const dx=e.clientX-(b.left+b.width/2), dy=e.clientY-(b.top+b.height/2);
+      let wrap=el.parentElement, moved=false;
+      const place=()=>{
+        const x0=60+hw, x1=1020-hw, y0=250+hh, y1=1620-hh;
+        cx=x0<=x1?Math.min(x1,Math.max(x0,cx)):540; cy=y0<=y1?Math.min(y1,Math.max(y0,cy)):935;
+        wrap.style.left=(cx/10.8)+"%"; wrap.style.top=(cy/19.2)+"%";
+      };
+      const move=ev=>{
+        if(!moved){
+          if(Math.abs(ev.clientX-e.clientX)+Math.abs(ev.clientY-e.clientY)<4)return;
+          moved=true; prev.classList.add("dragging");
+          if(!wrap.classList.contains("stk-free")){const w=document.createElement("div");w.className="stk-free";prev.querySelector(".stk").appendChild(w);w.appendChild(el);wrap=w;}
+        }
+        cx=(ev.clientX-dx-r.left)/r.width*1080; cy=(ev.clientY-dy-r.top)/r.height*1920; place();
+      };
+      const up=()=>{
+        removeEventListener("pointermove",move); removeEventListener("pointerup",up); removeEventListener("pointercancel",up);
+        prev.classList.remove("dragging");
+        if(!moved){const list=items();stkEd={tid:id,sid:x.id,i:i,d:JSON.parse(JSON.stringify(list[i]))};paintStk(id);return;}
+        const list=items(); list[i]={...list[i],x:Math.round(cx),y:Math.round(cy)};
+        if(stkEd&&stkEd.i===i){stkEd.d.x=list[i].x;stkEd.d.y=list[i].y;}
+        stkSave(id,x.id,list,pos());
+      };
+      addEventListener("pointermove",move); addEventListener("pointerup",up); addEventListener("pointercancel",up);
+    });
+  });
+  // Un sticker placé à la main peut revenir dans la colonne.
+  const fm=$("stkForm");
+  if(fm&&stkEd&&stkEd.i!=="new"&&stkEd.d.x!=null){
+    fm.querySelector(".row:last-child").insertAdjacentHTML("beforeend",`<button class="linkbtn" type="button" id="stkUnplace">Remettre dans la colonne</button>`);
+    $("stkUnplace").onclick=()=>{const list=items(), j=stkEd.i;delete list[j].x;delete list[j].y;stkEd=null;stkSave(id,x.id,list,pos(),"Sticker remis dans la colonne.");};
+  }
+}
+
+/* ---------- programmation Storrito : la story et ses stickers, écran par écran ---------- */
+let stAsk=false, stBusy=null; const stFbPick={};
+const ST_WORD={scheduled:"programmé",executed:"publié",failed:"en échec",canceled:"annulé"};
+// Les stickers qu'Instagram ne propose pas au compte de l'espace, parmi ceux de la story.
+function stBad(t){
+  const no=(ST&&ST.unsupported)||[], out=[];
+  slidesOf(t).forEach(x=>{const k=stkOf(x);(k?k.items:[]).forEach(s=>{const nm=STK_NAME[s.t].toLowerCase();if(no.includes(s.t)&&!out.includes(nm))out.push(nm);});});
+  return out;
+}
+const stCan=t=>stOn(t)&&stateOf(t)==="ok"&&slidesOf(t).length>0&&!t.sched&&String(t.date)>=todayIso&&!stBad(t).length;
+function stFbRow(t,cur){
+  if(!ST.fbAvail)return"";
+  const on=t.id in stFbPick?stFbPick[t.id]:cur;
+  return `<label class="check"><input type="checkbox" id="stfb"${on?" checked":""}> Aussi en story Facebook${ST.fbName?" ("+esc(ST.fbName)+")":""}</label>`;
+}
+function stBoxHtml(t){
+  const s=t.sched, n=slidesOf(t).length, sr=s&&s.via==="storrito"?s:null;
+  let h=`<div class="box mc st" id="stbox"><h3>Programmation Storrito</h3>`;
+  if(stBusy&&stBusy.id===t.id)return h+`<p class="meta" style="margin:0"><span class="spin"></span> ${esc(stBusy.msg)}</p></div>`;
+  const bad=stBad(t), badMsg=bad.length?`<p class="mcerr" role="alert">Instagram ne propose pas ${bad.length>1?"les stickers":"le sticker"} ${esc(andList(bad))} au compte @${esc(ST.user)} : retire-${bad.length>1?"les":"le"} pour programmer la story.</p>`:"";
+  if(sr){
+    const sc=sr.screens||[];
+    h+=`<p class="mcok">✓ Programmée le <b>${esc(longLabel(sr.date))} à ${esc(hm(sr.time))}</b> sur <b>@${esc(sr.user)}</b>${sr.n>1?` · ${sr.n} écrans`:""}${sr.fb?" · aussi en story Facebook":""}</p>`;
+    if(sr.checked&&sc.length)h+=`<ol class="st-screens" id="stScreens">${sc.map((x,i)=>`<li class="${esc(x.status)}"><span>${sc.length>1?"Écran "+(i+1)+" : ":""}${esc(ST_WORD[x.status]||x.status)}${x.error?" ("+esc(x.error)+")":""}</span>${x.preview?`<a class="linkbtn" href="${esc(x.preview)}" target="_blank" rel="noopener">Voir l'aperçu ↗</a>`:""}</li>`).join("")}</ol><p class="meta" style="margin:0">Vérifié le ${esc(when(sr.checked*1000))}.</p>`;
+    else h+=`<p class="meta" style="margin:0">« Vérifier » montre où en est chaque écran, avec l'image préparée par Storrito (fond et stickers).</p>`;
+    if(sr.warn)h+=`<p class="mcwarn">Storrito a signalé : ${esc(sr.warn)}</p>`;
+    if(!sr.past){
+      const ch={date:"la date",media:"les écrans",stickers:"les stickers"};
+      if(sr.changed.length)h+=`<p class="mcwarn">${sr.changed.includes("media")&&sr.n<n?"Tous les écrans ne sont pas partis. ":""}Modifiée depuis la programmation : ${sr.changed.map(k=>ch[k]).join(", ")}. Reprogramme pour mettre Storrito à jour.</p>`;
+      if(stateOf(t)!=="ok")h+=`<p class="mcwarn">Le client a retiré sa validation depuis : vérifie la story, ou annule la programmation.</p>`;
+    }
+    h+=badMsg;
+    if(stAsk)return h+`<div class="confirm">Retirer la story de Storrito ? <button class="btn danger sm" id="styes" type="button">Oui, retirer</button><button class="btn ghost sm" id="stno" type="button">Non</button></div></div>`;
+    const can=!sr.past&&stateOf(t)==="ok"&&n&&!bad.length;
+    if(can)h+=stFbRow(t,sr.fb);
+    return h+`<div class="mcrow">${can?`<label class="mct">Heure <input type="time" id="sttime" value="${esc(sr.time)}"></label><button class="btn sm${sr.changed.length?"":" ghost"}" id="stgo" type="button">Reprogrammer</button>`:""}<button class="linkbtn" id="stcheck" type="button">Vérifier</button>${sr.past?"":`<button class="linkbtn" id="stcancel" type="button">Annuler la programmation</button>`}</div></div>`;
+  }
+  if(mcLive(t))h+=`<p class="meta" style="margin:0">Cette story est programmée dans Metricool, sans sticker${mcStale(t)?"":" ("+esc(hm(s.time))+")"}. La programmer ici la retire de Metricool.</p>`;
+  if(stateOf(t)!=="ok")return h+`<p class="meta" style="margin:0">Le bouton « Programmer » apparaît quand la story est validée.</p></div>`;
+  if(!n)return h+`<p class="meta" style="margin:0">Ajoute d'abord les écrans.</p></div>`;
+  if(String(t.date)<todayIso)return h+`<p class="meta" style="margin:0">La date de la story est passée : change-la pour la programmer.</p></div>`;
+  if(bad.length)return h+badMsg+`</div>`;
+  const ns=stkCount(t);
+  h+=stFbRow(t,ST.fb);
+  h+=`<div class="mcrow"><label class="mct">Heure <input type="time" id="sttime" value="${esc(ST.time||"12:00")}"></label><button class="btn sm" id="stgo" type="button">Programmer</button></div>`;
+  return h+`<p class="meta" style="margin:0">Le ${esc(longLabel(t.date))} sur <b>@${esc(ST.user)}</b>${n>1?`, ${n} écrans à une minute d'écart`:""}${ns?", avec "+(ns>1?"leurs "+ns+" stickers":"son sticker"):", sans sticker"}. Storrito prépare chaque écran : compte jusqu'à une minute par écran.</p></div>`;
+}
+// Envoie la story écran par écran (une requête courte par écran) ; onStep(i, n) avant chaque envoi.
+// Message d'échec d'un envoi : dit combien d'écrans sont déjà partis.
+const stErr=r=>(r.done?r.done+" écran"+(r.done>1?"s":"")+" sur "+r.n+" programmé"+(r.done>1?"s":"")+". ":"")+errMsg(r.err);
+async function stRun(t,time,fb,onStep){
+  const n=slidesOf(t).length, warns=[];
+  for(let i=0;i<n;i++){
+    if(onStep)onStep(i,n);
+    const res=await write(()=>api("tiles/"+t.id+"/storrito",{body:{time,fb,screen:i}}).catch(e=>({err:e})));
+    if(res&&res.tile)putTile(res.tile);
+    if(!res||res.err)return {err:res&&res.err?res.err:{code:"fail"},done:i,n,warns};
+    (res.warns||[]).forEach(w=>warns.push(w));
+    if(res.next==null)break;
+  }
+  return {ok:true,warns};
 }
 async function mcSchedule(id,time,draft,nets){
   mcBusy=id; rerender();
@@ -1091,6 +1403,38 @@ function wireSheet(t){
     const res=await mcSchedule(id,time,draft,nets);
     if(res&&res.err){setStatus(errMsg(res.err),true);return;}
     if(res&&res.tile){delete mcPick[id];const s=res.tile.sched||{};setStatus(res.warn||((s.draft?"Envoyé en brouillon dans Metricool":"Programmé dans Metricool")+" ("+netsLabel(s.nets)+") : "+longLabel(s.date)+" à "+hm(s.time)+" ✓"),!!res.warn);}
+  });
+  wireStk(t);
+  on("stfb","change",e=>{stFbPick[id]=e.target.checked;});
+  on("stgo","click",async()=>{
+    const time=$("sttime")?$("sttime").value:"";
+    if(!/^\d{2}:\d{2}$/.test(time)){setStatus("Choisis une heure de publication.",true);return;}
+    const fb=!!($("stfb")&&$("stfb").checked), cur=tiles.find(x=>x.id===id); if(!cur)return;
+    const paint=()=>{const b=$("stbox");if(b&&openId===id)b.outerHTML=stBoxHtml(tiles.find(x=>x.id===id)||cur);};
+    stBusy={id,msg:"Envoi à Storrito…"}; paint();
+    const r=await stRun(cur,time,fb,(i,n)=>{stBusy={id,msg:n>1?"Envoi à Storrito : écran "+(i+1)+" sur "+n+"…":"Envoi à Storrito…"};paint();});
+    stBusy=null; delete stFbPick[id]; rerender();
+    if(r.err){setStatus(stErr(r),true);return;}
+    const s=(tiles.find(x=>x.id===id)||{}).sched||{};
+    setStatus(r.warns.length?"Programmée sur Storrito, mais Storrito signale : "+r.warns.join(" ")+" Vérifie l'aperçu.":"Programmée sur Storrito (@"+s.user+") : "+longLabel(s.date)+" à "+hm(s.time)+" ✓",!!r.warns.length);
+  });
+  on("stcheck","click",async e=>{
+    e.target.disabled=true;
+    const res=await write(()=>api("tiles/"+id+"/storrito/status").catch(er=>({err:er})));
+    if(res&&res.tile)putTile(res.tile);
+    rerender();
+    if(res&&res.err)setStatus(errMsg(res.err),true); else if(res)setStatus("État vérifié sur Storrito ✓");
+  });
+  on("stcancel","click",()=>{stAsk=true;fillSheet(id,false);});
+  on("stno","click",()=>{stAsk=false;fillSheet(id,false);});
+  on("styes","click",async()=>{
+    stAsk=false; stBusy={id,msg:"Retrait de Storrito…"}; fillSheet(id,false);
+    const res=await write(()=>api("tiles/"+id+"/unschedule").catch(e=>({err:e})));
+    stBusy=null;
+    if(res&&res.tile)putTile(res.tile);
+    rerender();
+    if(res&&res.err)setStatus(errMsg(res.err),true);
+    else if(res)setStatus("Programmation annulée : retirée de Storrito.");
   });
   on("mccancel","click",()=>{mcAsk=true;fillSheet(id,false);});
   on("mcno","click",()=>{mcAsk=false;fillSheet(id,false);});
@@ -1268,9 +1612,11 @@ function renderCal(){
 }
 // « Programmer les validés » : tous les posts et stories validés du mois, pas encore programmés, en une fois.
 let mcRun=false;
+const viaSt=t=>isStory(t)&&!!ST;
+const canBulk=t=>viaSt(t)?stCan(t):mcReady()&&mcCan(t);
 function mcMonthBar(monthPosts){
   const b=$("calMc"), pnl=$("mcPanel"); if(!b||!pnl)return;
-  const list=mcReady()?monthPosts.filter(mcCan):[];
+  const list=monthPosts.filter(canBulk);
   b.hidden=!list.length&&!mcRun;
   b.textContent="Programmer les validés ("+list.length+")";
   if(!pnl.hidden&&!mcRun)mcPanel(list);
@@ -1278,17 +1624,18 @@ function mcMonthBar(monthPosts){
 function mcPanel(list){
   const pnl=$("mcPanel"), mn=monthName(calMonth).toLowerCase();
   if(!list.length){pnl.hidden=true;return;}
-  const nocap=list.filter(mcNoCap), send=list.filter(t=>!mcNoCap(t));
+  const nocap=list.filter(mcNoCap), send=list.filter(t=>!mcNoCap(t)), mcSend=send.filter(t=>!viaSt(t)), stSend=send.filter(viaSt);
   const np=send.filter(t=>!isStory(t)).length, ns=send.length-np;
-  const prev=$("mcAllTime")?$("mcAllTime").value:MC.time||"18:00", prevDraft=!!($("mcAllDraft")&&$("mcAllDraft").checked);
-  const pick=mcAllPick||(MC.pick&&MC.pick.post)||[], withStory=send.some(isStory)&&MC_NETS.some(x=>!x.story);
-  const netsBox=MC_NETS.length>1&&send.length?`<fieldset class="mcnets" id="mcAllNets"><legend>Réseaux</legend>${MC_NETS.map(x=>`<label class="check"><input type="checkbox" data-net="${esc(x.k)}"${pick.includes(x.k)?" checked":""}> ${esc(x.label)}</label>`).join("")}</fieldset>${withStory?`<p class="meta mcnote">Les stories partent sur Instagram et Facebook seulement.</p>`:""}`:"";
+  const prev=$("mcAllTime")?$("mcAllTime").value:(MC&&MC.time)||(ST&&ST.time)||"18:00", prevDraft=!!($("mcAllDraft")&&$("mcAllDraft").checked);
+  const pick=mcAllPick||(MC&&MC.pick&&MC.pick.post)||[], withStory=mcSend.some(isStory)&&MC_NETS.some(x=>!x.story);
+  const where=mcSend.length&&stSend.length?` : les posts sur <b>${esc(MC.brand)}</b> (Metricool), les stories sur <b>@${esc(ST.user)}</b> (Storrito, avec leurs stickers)`:stSend.length?` sur <b>@${esc(ST.user)}</b> (Storrito, avec leurs stickers)`:` sur <b>${esc(MC.brand)}</b>`;
+  const netsBox=MC_NETS.length>1&&mcSend.length?`<fieldset class="mcnets" id="mcAllNets"><legend>Réseaux</legend>${MC_NETS.map(x=>`<label class="check"><input type="checkbox" data-net="${esc(x.k)}"${pick.includes(x.k)?" checked":""}> ${esc(x.label)}</label>`).join("")}</fieldset>${withStory?`<p class="meta mcnote">Les stories partent sur Instagram et Facebook seulement.</p>`:""}`:"";
   const nl=nocap.length, nocapMsg=nl?`${nl===1?"1 post n'a pas de légende : il ne sera pas programmé":nl+" posts n'ont pas de légende : ils ne seront pas programmés"}. Ajoute ${nl===1?"sa":"leur"} légende dans ${nl===1?"sa":"leur"} fiche, puis relance.`:"";
-  pnl.innerHTML=`<p style="margin:0">${send.length?`<b>${impCount(np,ns)}</b> à programmer sur <b>${esc(MC.brand)}</b> en ${esc(mn)} :`:`Rien à programmer en ${esc(mn)} pour l'instant.`}</p>
+  pnl.innerHTML=`<p style="margin:0">${send.length?`<b>${impCount(np,ns)}</b> à programmer en ${esc(mn)}${where} :`:`Rien à programmer en ${esc(mn)} pour l'instant.`}</p>
     <ul class="mclist">${list.map(t=>mcNoCap(t)?`<li class="nocap">${esc(label(t.date))} · ${esc(t.subject)} · <b>sans légende</b></li>`:`<li>${isStory(t)?'<span class="sb">Story</span>':""}${esc(label(t.date))} · ${esc(t.subject)}</li>`).join("")}</ul>
     ${nl?`<p class="mcerr" id="mcAllNoCap" role="alert">${nocapMsg}</p>`:""}
     ${netsBox}
-    <div class="mcrow">${send.length?`<label class="mct">Heure <input type="time" id="mcAllTime" value="${esc(prev)}"></label><label class="check"><input type="checkbox" id="mcAllDraft"${prevDraft?" checked":""}> Brouillon</label>
+    <div class="mcrow">${send.length?`<label class="mct">Heure <input type="time" id="mcAllTime" value="${esc(prev)}"></label>${mcSend.length?`<label class="check"><input type="checkbox" id="mcAllDraft"${prevDraft?" checked":""}> Brouillon${stSend.length?" (Metricool)":""}</label>`:""}
     <button class="btn sm" id="mcAllGo" type="button">Programmer ${impCount(np,ns)}</button>`:""}<button class="btn ghost sm" id="mcAllNo" type="button">${send.length?"Annuler":"Fermer"}</button></div>
     <p class="meta" id="mcAllMsg" style="margin:0"></p>`;
   pnl.hidden=false;
@@ -1297,26 +1644,33 @@ function mcPanel(list){
   const allNets=()=>$("mcAllNets")?[...$("mcAllNets").querySelectorAll("input[data-net]:checked")].map(x=>x.dataset.net):null;
   if($("mcAllNets"))$("mcAllNets").onchange=()=>{mcAllPick=allNets();};
   $("mcAllGo").onclick=async()=>{
-    const time=$("mcAllTime").value, draft=$("mcAllDraft").checked, nets=allNets();
+    const time=$("mcAllTime").value, draft=!!($("mcAllDraft")&&$("mcAllDraft").checked), nets=allNets();
     if(!/^\d{2}:\d{2}$/.test(time)){setStatus("Choisis une heure de publication.",true);return;}
     if(nets&&!nets.length){setStatus("Coche au moins un réseau.",true);return;}
     mcRun=true; $("mcAllGo").disabled=true; $("mcAllNo").disabled=true;
-    let ok=0; const errs=nocap.map(t=>"« "+t.subject+" » : pas de légende"), warns=[];
+    let ok=0, okSt=0; const errs=nocap.map(t=>"« "+t.subject+" » : pas de légende"), warns=[];
     for(let i=0;i<send.length;i++){
       const t=send[i];
+      if(viaSt(t)){
+        const r=await stRun(t,time,ST.fb,(k,n)=>{$("mcAllMsg").textContent="Envoi à Storrito… "+(i+1)+" / "+send.length+(n>1?" (écran "+(k+1)+" sur "+n+")":"");});
+        if(r.ok){okSt++;if(r.warns.length)warns.push("« "+t.subject+" » : Storrito signale : "+r.warns.join(" "));}
+        else errs.push("« "+t.subject+" » : "+stErr(r));
+        continue;
+      }
       $("mcAllMsg").textContent="Envoi à Metricool… "+(i+1)+" / "+send.length;
       const res=await write(()=>api("tiles/"+t.id+"/schedule",{body:{time,draft,nets}}).catch(e=>({err:e})));
       if(res&&res.tile){putTile(res.tile);ok++;if(res.warn)warns.push("« "+t.subject+" » : "+res.warn.replace(/^Pas /,"pas "));}
       else errs.push("« "+t.subject+" » : "+(res&&res.err?errMsg(res.err):"échec"));
     }
     mcRun=false; mcAllPick=null; pnl.hidden=true; rerender();
-    setStatus((ok?ok+" programmé"+(ok>1?"s":"")+" dans Metricool ✓":"Rien n'a été programmé.")+(errs.length?" "+errs.length+" non programmé"+(errs.length>1?"s":"")+" : "+errs.join(" · ")+".":"")+(warns.length?" "+warns.join(" "):""),!!(errs.length||warns.length));
+    const done=[ok?ok+" programmé"+(ok>1?"s":"")+" dans Metricool":"",okSt?okSt+" stor"+(okSt>1?"ies programmées":"y programmée")+" sur Storrito":""].filter(Boolean).join(" et ");
+    setStatus((done?done+" ✓":"Rien n'a été programmé.")+(errs.length?" "+errs.length+" non programmé"+(errs.length>1?"s":"")+" : "+errs.join(" · ").replace(/\.$/,"")+".":"")+(warns.length?" "+warns.join(" "):""),!!(errs.length||warns.length));
   };
 }
 if($("calMc"))$("calMc").onclick=()=>{
   const pnl=$("mcPanel");
   if(!pnl.hidden){pnl.hidden=true;return;}
-  mcPanel([...feed(),...stories()].filter(t=>monthOf(t)===calMonth&&mcCan(t)).sort((a,b)=>String(a.date).localeCompare(String(b.date))));
+  mcPanel([...feed(),...stories()].filter(t=>monthOf(t)===calMonth&&canBulk(t)).sort((a,b)=>String(a.date).localeCompare(String(b.date))));
 };
 let calDrag=null, flipTimer=null;
 function stopFlip(){clearTimeout(flipTimer);flipTimer=null;$$("#v-calendrier .sq.drop-over").forEach(x=>x.classList.remove("drop-over"));}
@@ -1356,7 +1710,7 @@ function storyCard(t){
   return `<div class="scard${has||upPrev?"":" empty"}${st==="ok"?" done":""}" role="button" tabindex="0" data-id="${t.id}" aria-label="${esc(aria)}">${img}`
     +(n>1?`<div class="sbars" aria-hidden="true">${sl.map(()=>"<i></i>").join("")}</div>`:"")
     +stamp+`<span class="snote">${mcTag(t)}${noteTag(t)}</span>`
-    +`<span class="sfoot"><b>${esc(label(t.date))}</b><small>${esc(t.subject)}</small>${n?`<span class="sn">${n} écran${n>1?"s":""}${vids?" · "+vids+" vidéo"+(vids>1?"s":""):""}</span>`:""}</span>`
+    +`<span class="sfoot"><b>${esc(label(t.date))}</b><small>${esc(t.subject)}</small>${n?`<span class="sn">${n} écran${n>1?"s":""}${vids?" · "+vids+" vidéo"+(vids>1?"s":""):""}${stkCount(t)?" · "+stkCount(t)+" sticker"+(stkCount(t)>1?"s":""):""}</span>`:""}</span>`
     +(up.length?`<div class="busy"><span class="spin"></span><span data-upt="${t.id}">${upLabel(t.id)}</span></div>`:"")+`</div>`;
 }
 // Le client qui ouvre une story la regarde d'abord en entier ; sa fiche (validation, commentaires) est juste derrière.

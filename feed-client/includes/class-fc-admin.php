@@ -128,6 +128,14 @@ class FC_Admin {
 				FC_Metricool::save_pick( $id, 'post', $pick ? $pick : null );
 			}
 		}
+		if ( isset( $_POST['st_user'] ) ) {
+			FC_Storrito::save_conf(
+				$id,
+				sanitize_text_field( wp_unslash( $_POST['st_user'] ) ),
+				sanitize_text_field( wp_unslash( $_POST['st_time'] ?? '' ) ),
+				isset( $_POST['st_fb_on'] ) ? ! empty( $_POST['st_fb'] ) : null
+			);
+		}
 		FC_DB::bump( $id );
 		wp_safe_redirect( self::url( array( 'edit' => $id, 'msg' => 'saved' ) ) );
 		exit;
@@ -161,9 +169,25 @@ class FC_Admin {
 		} elseif ( '' !== $token ) {
 			update_option( 'fc_mc_token', $token, false );
 		}
+		// Storrito : l'adresse de l'API (une adresse qui n'est pas celle de Storrito est refusée) et le jeton.
+		$st_msg = '';
+		if ( isset( $_POST['fc_st_base'] ) ) {
+			$base = FC_Storrito::clean_base( wp_unslash( $_POST['fc_st_base'] ) );
+			if ( null === $base ) {
+				$st_msg = 'st_base';
+			} else {
+				update_option( 'fc_st_base', $base, false );
+			}
+			$st_token = trim( sanitize_text_field( wp_unslash( $_POST['fc_st_token'] ?? '' ) ) );
+			if ( ! empty( $_POST['fc_st_forget'] ) ) {
+				delete_option( 'fc_st_token' );
+			} elseif ( '' !== $st_token ) {
+				update_option( 'fc_st_token', $st_token, false );
+			}
+		}
 		$q = trim( sanitize_textarea_field( wp_unslash( $_POST['fc_questionnaire'] ?? '' ) ) );
 		update_option( 'fc_questionnaire', '' === $q ? FC_DB::default_questionnaire() : $q, false );
-		wp_safe_redirect( self::url( array( 'msg' => 'settings' ) ) );
+		wp_safe_redirect( self::url( array( 'msg' => $st_msg ? $st_msg : 'settings' ) ) . ( $st_msg ? '#fc-st' : '' ) );
 		exit;
 	}
 
@@ -181,10 +205,11 @@ class FC_Admin {
 			'deleted'  => 'Espace supprimé.',
 			'settings' => 'Réglages enregistrés.',
 			'confirm'  => 'Coche la case de confirmation pour supprimer l’espace.',
+			'st_base'  => 'Réglages enregistrés, sauf l’adresse de l’API Storrito : colle celle de Storrito → API Credentials (elle finit par « .storrito.com »).',
 		);
 		echo '<div class="wrap">';
 		if ( isset( $msgs[ $msg ] ) ) {
-			printf( '<div class="notice notice-%s is-dismissible"><p>%s</p></div>', 'confirm' === $msg ? 'warning' : 'success', esc_html( $msgs[ $msg ] ) );
+			printf( '<div class="notice notice-%s is-dismissible"><p>%s</p></div>', in_array( $msg, array( 'confirm', 'st_base' ), true ) ? 'warning' : 'success', esc_html( $msgs[ $msg ] ) );
 		}
 		$feed = $edit ? FC_DB::feed( $edit ) : null;
 		if ( $feed ) {
@@ -314,6 +339,8 @@ class FC_Admin {
 					<p class="description">Laisse vide pour utiliser le logo de ton thème. Sinon, colle l’adresse d’une image de la médiathèque. Le logo est affiché en noir, sur le fond crème de l’espace.</p></td></tr>
 				<tr id="fc-mc"><th scope="row"><label for="fc-mc-user">Metricool</label></th>
 					<td><?php self::metricool_settings(); ?></td></tr>
+				<tr id="fc-st"><th scope="row"><label for="fc-st-base">Storrito</label></th>
+					<td><?php self::storrito_settings(); ?></td></tr>
 				<tr><th scope="row"><label for="fc-quiz">Questionnaire de démarrage</label></th>
 					<td><textarea id="fc-quiz" name="fc_questionnaire" rows="18" class="large-text code"><?php echo esc_textarea( (string) get_option( 'fc_questionnaire', FC_DB::default_questionnaire() ) ); ?></textarea>
 					<p class="description">Une question par ligne. Une ligne qui commence par <code>#</code> crée une rubrique. Les réponses déjà données restent lisibles même si tu modifies une question.</p></td></tr>
@@ -410,6 +437,80 @@ class FC_Admin {
 		echo '</p>';
 	}
 
+	/** Réglages généraux : connexion au compte Storrito. */
+	private static function storrito_settings() {
+		$has  = '' !== FC_Storrito::token();
+		$base = (string) get_option( 'fc_st_base', '' );
+		?>
+		<p style="margin-top:0">Pour programmer les stories validées avec leurs stickers (lien, mention, sondage, question, compte à rebours, musique…). Dans Storrito, ouvre <strong>API Credentials</strong> : crée un jeton (il ne s’affiche qu’une fois) et copie l’adresse de ton API, propre à ton compte.</p>
+		<p><label for="fc-st-base">Adresse de l’API</label><br>
+		<input id="fc-st-base" name="fc_st_base" type="url" class="regular-text" value="<?php echo esc_attr( $base ); ?>" placeholder="https://…storrito.com/api/v1" autocomplete="off"></p>
+		<p><label for="fc-st-token">Jeton (Bearer token)</label><br>
+		<input id="fc-st-token" name="fc_st_token" type="password" class="regular-text" value="" autocomplete="new-password" placeholder="<?php echo $has ? esc_attr( 'Enregistré : laisse vide pour le garder' ) : ''; ?>"></p>
+		<?php if ( $has ) : ?>
+			<p><label><input type="checkbox" name="fc_st_forget" value="1"> Déconnecter Storrito (effacer le jeton)</label></p>
+		<?php endif; ?>
+		<?php
+		if ( FC_Storrito::connected() ) {
+			$acc = FC_Storrito::accounts( ! empty( $_GET['st_refresh'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
+			if ( is_wp_error( $acc ) ) {
+				echo '<p id="fc-st-state" style="color:#b32d2e"><strong>Connexion impossible.</strong> ' . esc_html( $acc->get_error_message() ) . '</p>';
+			} elseif ( ! $acc ) {
+				echo '<p id="fc-st-state" style="color:#b32d2e"><strong>Connecté, mais aucun compte Instagram.</strong> Connecte les comptes de tes clients dans Storrito, puis <a href="' . esc_url( self::url( array( 'st_refresh' => 1 ) ) . '#fc-st' ) . '">actualise</a>.</p>';
+			} else {
+				$names = array_map(
+					function ( $a ) {
+						return '@' . $a['user'];
+					},
+					array_slice( $acc, 0, 6 )
+				);
+				echo '<p id="fc-st-state" style="color:#00813a"><strong>Connecté ✓</strong> ' . esc_html( count( $acc ) . ' compte' . ( count( $acc ) > 1 ? 's' : '' ) . ' Instagram : ' . implode( ', ', $names ) . ( count( $acc ) > 6 ? '…' : '' ) ) . '. Choisis ensuite le compte de chaque client dans les réglages de son espace.</p>';
+			}
+		}
+		?>
+		<p class="description">Le jeton reste sur ton site. Les clients voient les stickers posés sur leurs stories, pas la programmation.</p>
+		<?php
+	}
+
+	/** Réglages d'un espace : le compte Instagram (connecté à Storrito) qui publie ses stories. */
+	private static function storrito_feed( $feed ) {
+		if ( ! FC_Storrito::connected() ) {
+			echo '<p style="margin-top:0">Pour programmer les stories de cet espace avec leurs stickers, connecte d’abord Storrito dans les <a href="' . esc_url( self::url() . '#fc-st' ) . '">réglages</a>. Sans Storrito, les stories passent par Metricool, sans sticker.</p>';
+			return;
+		}
+		$conf = FC_Storrito::conf( $feed->id );
+		$acc  = FC_Storrito::accounts( ! empty( $_GET['st_refresh'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		if ( is_wp_error( $acc ) ) {
+			echo '<p style="margin-top:0;color:#b32d2e">Liste des comptes indisponible : ' . esc_html( $acc->get_error_message() ) . '</p>';
+			echo '<p><label for="fc-st-user">Nom du compte Instagram</label><br><input id="fc-st-user" name="st_user" type="text" value="' . esc_attr( $conf['user'] ) . '" placeholder="moncompte"></p>';
+		} else {
+			$names = wp_list_pluck( $acc, 'user' );
+			echo '<select id="fc-st-user" name="st_user"><option value="">— Aucun : stories par Metricool, sans sticker —</option>';
+			if ( '' !== $conf['user'] && ! in_array( $conf['user'], $names, true ) ) {
+				printf( '<option value="%s" selected>@%s (pas connecté à Storrito)</option>', esc_attr( $conf['user'] ), esc_html( $conf['user'] ) );
+			}
+			foreach ( $acc as $a ) {
+				printf( '<option value="%s" %s>@%s</option>', esc_attr( $a['user'] ), selected( $conf['user'], $a['user'], false ), esc_html( $a['user'] ) );
+			}
+			echo '</select> <a href="' . esc_url( self::url( array( 'edit' => $feed->id, 'st_refresh' => 1 ) ) . '#fc-st-user' ) . '">Actualiser la liste</a>';
+		}
+		$one = '' !== $conf['user'] ? FC_Storrito::account( $feed->id ) : null;
+		if ( $one && $one['fb'] ) {
+			echo '<p><label><input type="checkbox" name="st_fb" value="1" ' . checked( $conf['fb'], true, false ) . '> Partager aussi en story sur Facebook (' . esc_html( $one['fb'][0]['name'] ) . ')</label><input type="hidden" name="st_fb_on" value="1"></p>';
+		}
+		if ( $one && $one['unsupported'] ) {
+			$no = array_map(
+				function ( $t ) {
+					return FC_Storrito::TYPES[ $t ][0];
+				},
+				$one['unsupported']
+			);
+			echo '<p class="description">Instagram ne propose pas à ce compte : ' . esc_html( FC_Metricool::and_list( $no ) ) . '.</p>';
+		}
+		echo '<p><label for="fc-st-time">Heure de publication par défaut des stories</label> <input id="fc-st-time" name="st_time" type="time" value="' . esc_attr( $conf['time'] ) . '"></p>';
+		echo '<p class="description">Avec un compte choisi, la fiche de chaque story propose d’y poser des stickers, écran par écran, puis de la programmer sur Storrito. Le client voit les stickers, pas la programmation.</p>';
+	}
+
 	private static function edit_screen( $feed ) {
 		$s        = $feed->settings;
 		$assigned = FC_DB::access_users( $feed->id );
@@ -456,6 +557,8 @@ class FC_Admin {
 					<p class="description">Ajouter, supprimer ou renommer des posts, la stratégie et les statistiques restent réservés à l’administration.</p></td></tr>
 				<tr><th scope="row"><label for="fc-mc-blog">Marque Metricool</label></th>
 					<td><?php self::metricool_feed( $feed ); ?></td></tr>
+				<tr><th scope="row"><label for="fc-st-user">Stories avec Storrito</label></th>
+					<td><?php self::storrito_feed( $feed ); ?></td></tr>
 			</table>
 			<?php submit_button( 'Enregistrer' ); ?>
 		</form>
@@ -475,7 +578,12 @@ class FC_Admin {
 			<input type="hidden" name="action" value="fc_delete_feed">
 			<input type="hidden" name="feed" value="<?php echo (int) $feed->id; ?>">
 			<p><label><input type="checkbox" name="confirm" value="1"> Je confirme : supprimer définitivement cet espace, ses posts, visuels, documents, réponses et statistiques.</label></p>
-			<?php if ( FC_Metricool::connected() ) : ?><p class="description">Les posts programmés dans Metricool et pas encore publiés y seront retirés.</p><?php endif; ?>
+			<?php
+			$tools = array_filter( array( FC_Metricool::connected() ? 'Metricool' : '', FC_Storrito::connected() ? 'Storrito' : '' ) );
+			if ( $tools ) :
+				?>
+				<p class="description">Les posts et stories programmés dans <?php echo esc_html( implode( ' ou ', $tools ) ); ?> et pas encore publiés y seront retirés.</p>
+			<?php endif; ?>
 			<?php submit_button( 'Supprimer l’espace', 'delete' ); ?>
 		</form>
 		<?php

@@ -2,10 +2,10 @@
 Requires at least: 6.2
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 2.7.0
+Stable tag: 2.8.0
 License: GPLv2 or later
 
-Espace client clair et épuré : questionnaire de démarrage, stratégie, calendrier, feed Instagram et stories à valider, programmation dans Metricool, statistiques et bilan du mois.
+Espace client clair et épuré : questionnaire de démarrage, stratégie, calendrier, feed Instagram et stories à valider, programmation dans Metricool et Storrito (stories avec stickers), statistiques et bilan du mois.
 
 == Description ==
 
@@ -13,6 +13,7 @@ Espace client clair et épuré : questionnaire de démarrage, stratégie, calend
 * Feed à valider : grille façon profil Instagram, validation en un clic, glisser-déposer. La fiche se ferme quand on clique sur « Enregistrer ».
 * Stories : une carte 9:16 par séquence (les écrans d'une journée). Le client la regarde en entier comme sur Instagram, puis la valide d'un coup ou demande des modifications. Les stories figurent aussi dans « À valider », le calendrier et l'e-mail récapitulatif, avec une étiquette « Story ».
 * Programmation dans Metricool (agence uniquement) : bouton « Programmer » sur les posts et stories validés, sur la marque Metricool de chaque espace et sur les réseaux cochés (Instagram, Facebook, TikTok…), avec légende, heure, brouillon, reprogrammation et annulation. « Programmer les validés » envoie tout le mois d'un coup.
+* Stories avec stickers, programmées par Storrito (agence uniquement) : lien, mention, mention de groupe, hashtag, lieu, sondage, question, quiz, compte à rebours, curseur emoji et musique, posés écran par écran, en colonne ou à la main. Le client les voit sur sa story. Programmation, vérification de chaque écran, reprogrammation et annulation.
 * Commentaires sous chaque post, écrits par l'agence comme par le client, chacun signé de son nom et d'un badge.
 * Carrousels et vidéos : chaque post contient ses images (carrousel) ou sa vidéo, visibles directement dans sa fiche. Vidéos jusqu'à 300 Mo, envoyées en plusieurs morceaux.
 * Import Excel ou CSV des posts (modèle fourni), sans doublons à la réimportation.
@@ -37,12 +38,22 @@ Espace client clair et épuré : questionnaire de démarrage, stratégie, calend
 * Les visuels et les PDF sont rangés dans la médiathèque sous un nom aléatoire, en privé : ils n'apparaissent pas dans l'API publique des médias.
 * Supprimer l'extension ne supprime pas les données (tables wp_fc_*), pour éviter toute perte accidentelle.
 * Metricool : l'offre doit donner accès à l'API. Le jeton reste sur le site ; les clients ne voient ni le bouton ni la programmation.
+* Storrito : il faut un accès à l'API (réglages Storrito, « API Credentials ») et les comptes Instagram des clients connectés à Storrito. Le jeton reste sur le site. Un espace sans compte Storrito garde ses stories sur Metricool.
 * Si les e-mails n'arrivent pas, installer une extension SMTP (par exemple WP Mail SMTP).
 * Les polices Inter Tight, Instrument Serif et JetBrains Mono sont sous licence SIL Open Font License (voir assets/fonts).
 * L'export PowerPoint utilise PptxGenJS 4.0.1 (licence MIT, voir assets/vendor), chargé seulement au moment de l'export.
 * Bilan du mois : pour une « Maison d'édition », cocher l'onglet Statistiques dans les réglages de l'espace.
 
 == Changelog ==
+
+= 2.8.0 =
+* Stories avec stickers par Storrito : réglages (adresse de l'API et jeton), compte Instagram, heure et story Facebook par espace.
+* Éditeur de stickers dans la fiche d'une story, écran par écran : 11 types de stickers, styles, colonne en haut, au milieu ou en bas, placement à la main par glisser-déposer dans la zone visible, aperçu à l'échelle.
+* Le client voit les stickers sur sa story (lecteur et fiche) ; il ne peut pas les modifier.
+* Programmation Storrito : un écran par envoi, à une minute d'écart, avec Facebook en option ; « Vérifier » (état et aperçu de chaque écran), reprogrammation (l'ancienne version est retirée), annulation, retrait à la suppression.
+* Vérifications avant l'envoi : story validée, date à venir, compte connecté, stickers proposés au compte, vidéo de 60 secondes au plus, compte à rebours après la publication.
+* « Programmer les validés » : les stories des espaces reliés à Storrito y partent, les posts restent sur Metricool.
+* Base de données : colonne « stickers » sur les écrans (version 7).
 
 = 2.7.0 =
 * Metricool : une case par réseau connecté à la marque (Instagram, Facebook, TikTok, LinkedIn, Threads, Bluesky, X). Un seul envoi pour tous les réseaux cochés ; la fiche affiche où le post est programmé.

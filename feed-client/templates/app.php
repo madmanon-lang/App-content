@@ -44,7 +44,7 @@ $has_story = in_array( 'story', wp_list_pluck( $boot['state']['tiles'], 'kind' )
   <div class="head">
     <div><p class="eyebrow">les posts prévus</p>
       <div class="calnav"><button class="sq" id="calPrev" type="button" aria-label="Mois précédent">‹</button><h2 class="h" id="calTitle"></h2><button class="sq" id="calNext" type="button" aria-label="Mois suivant">›</button></div></div>
-    <div class="tools"><button class="btn ghost sm" id="calToday" type="button">Ce mois-ci</button><?php if ( ! empty( $boot['mc'] ) ) : ?><button class="btn ghost sm" id="calMc" type="button" hidden>Programmer les validés</button><?php endif; ?><button class="btn sm mgr" id="calAdd" type="button" hidden>Ajouter un post</button></div>
+    <div class="tools"><button class="btn ghost sm" id="calToday" type="button">Ce mois-ci</button><?php if ( ! empty( $boot['mc'] ) || ! empty( $boot['st'] ) ) : ?><button class="btn ghost sm" id="calMc" type="button" hidden>Programmer les validés</button><?php endif; ?><button class="btn sm mgr" id="calAdd" type="button" hidden>Ajouter un post</button></div>
   </div>
   <?php if ( ! empty( $boot['mc'] ) ) : ?><div class="mcpanel" id="mcPanel" hidden></div><?php endif; ?>
   <div class="legend"><span class="k-todo">À valider</span><span class="k-ok">Validé</span><span class="k-fix">À modifier</span><span><i></i><b class="clabel" style="font-weight:inherit"></b></span><?php if ( in_array( 'stories', $tabs, true ) ) : ?><span class="k-story">Story</span><?php endif; ?></div>

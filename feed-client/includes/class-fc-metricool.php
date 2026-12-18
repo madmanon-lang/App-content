@@ -491,6 +491,9 @@ class FC_Metricool {
 		if ( ! $s ) {
 			return null;
 		}
+		if ( 'storrito' === ( $s['via'] ?? '' ) ) {
+			return FC_Storrito::sched_js( $tile, $slides, $s );
+		}
 		$now     = self::fingerprint( $tile, $slides );
 		$changed = array();
 		foreach ( array( 'date', 'media', 'caption' ) as $k ) {
@@ -754,13 +757,16 @@ class FC_Metricool {
 	}
 
 	/**
-	 * Retire un post de Metricool (s'il n'est pas encore publié) et efface sa trace.
+	 * Retire un post de Metricool (s'il n'est pas encore publié) et efface sa trace. Une story programmée sur Storrito en est retirée.
 	 * true : fait ; null : rien n'était programmé ; WP_Error : Metricool a refusé.
 	 */
 	public static function cancel( $tile ) {
 		$s = self::sched_of( $tile );
 		if ( ! $s ) {
 			return null;
+		}
+		if ( 'storrito' === ( $s['via'] ?? '' ) ) {
+			return FC_Storrito::cancel( $tile, $s ); // story programmée avec ses stickers sur Storrito.
 		}
 		$future = self::timestamp( $s['date'], $s['time'] ) > time();
 		if ( $future && ! self::connected() ) {

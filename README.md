@@ -20,6 +20,16 @@ Tu peux ajouter ou retirer des onglets pour un client précis dans les réglages
 - **Stratégie** : tu déposes un PDF, le client le lit dans la page ou le télécharge. Les versions précédentes restent accessibles.
 - **Statistiques** : tu saisis les chiffres du mois. Le client voit les chiffres clés, leur évolution par rapport au mois précédent, une courbe par indicateur et ton commentaire du mois. Chaque mois a aussi son **bilan** : quelques pages à feuilleter, à télécharger en PDF ou en PowerPoint, que tu publies pour le client (voir « Le bilan du mois » plus bas).
 
+### Nouveautés de la version 2.8 : les stories avec stickers, par Storrito
+
+- **Des stickers sur chaque écran d'une story** : lien, mention, mention de groupe, hashtag, lieu, sondage, question, quiz, compte à rebours, curseur emoji et musique. Tu les ajoutes dans la fiche de la story, écran par écran, et tu les vois tout de suite sur l'aperçu.
+- **Placés où tu veux** : les stickers se rangent en colonne (en haut, au milieu ou en bas), ou tu les fais glisser dans l'aperçu. Un cadre en pointillés montre la partie de l'écran qu'Instagram ne recouvre pas.
+- **Le client les voit** sur sa story, dans le lecteur et dans la fiche, et valide la story avec ses stickers. Il ne peut pas les modifier.
+- **Programmation par Storrito** : pour un espace relié à un compte Instagram de Storrito, le bouton « Programmer » des stories envoie chaque écran à Storrito, avec ses stickers, au jour prévu et à l'heure choisie. Les posts, eux, continuent de passer par Metricool.
+- **Vérifier** : après l'envoi, la fiche montre où en est chaque écran (programmé, publié, en échec) et l'aperçu préparé par Storrito.
+
+Le détail est plus bas, dans « Stories avec stickers (Storrito) ».
+
 ### Nouveautés de la version 2.7 : tous les réseaux de la marque Metricool
 
 - **Une case par réseau** dans le bloc « Programmation Metricool » : la fiche affiche les réseaux connectés à la marque dans Metricool (Instagram, Facebook, TikTok…). Pour une marque qui a Instagram et Facebook, tu coches les deux et le post part sur les deux, en un seul envoi.
@@ -143,6 +153,53 @@ Après l'envoi :
 - **Un réseau manque dans la fiche ?** Il doit être connecté à la marque dans Metricool. Si tu viens de le connecter, clique sur « Actualiser la liste » dans les réglages de l'espace, puis recharge l'espace client.
 - Le choix des réseaux est retenu à part pour les posts et pour les stories de chaque espace.
 
+### Stories avec stickers (Storrito)
+
+Metricool publie les stories sans sticker. Pour les stories avec un lien, un sondage, une musique…, l'espace client passe par **Storrito**, qui sait poser les stickers d'Instagram.
+
+**Avant de commencer** : il te faut un compte Storrito avec accès à l'API, et les comptes Instagram de tes clients connectés à Storrito.
+
+1. Dans Storrito, ouvre les réglages du compte, rubrique **API Credentials**, et crée un accès. Note l'**adresse de l'API** (elle ressemble à `https://ton-organisation.storrito.com/api/v1`) et le **jeton**, qui ne s'affiche qu'une fois.
+2. Dans **Espace client → Réglages**, rubrique **Storrito**, colle l'adresse et le jeton, puis enregistre. La ligne « Connecté ✓ » liste les comptes Instagram que Storrito peut publier. Le jeton reste sur ton site : il n'est jamais réaffiché ni envoyé aux clients.
+3. Dans les réglages de chaque espace, ligne **Stories avec Storrito**, choisis le **compte Instagram** du client et l'**heure de publication par défaut**. Si le compte est relié à une page Facebook, une case propose d'envoyer aussi la story sur Facebook. Un espace sans compte Storrito garde ses stories sur Metricool, sans sticker.
+
+**Poser les stickers** (ton compte uniquement) : ouvre la fiche d'une story. Le bloc **Stickers** montre l'écran affiché dans la visionneuse ; change d'écran avec les flèches pour passer au suivant.
+
+- **Ajouter un sticker** : choisis son type dans la liste, remplis le petit formulaire, puis « Ajouter ». Jusqu'à 8 stickers par écran, une seule musique par écran.
+- **Le placer** : les stickers se rangent en colonne, en haut, au milieu ou en bas de l'écran. Pour en placer un ailleurs, fais-le glisser dans l'aperçu : il reste dans le cadre en pointillés, la partie qu'Instagram ne recouvre pas. « Remettre dans la colonne » le range de nouveau.
+- **Le modifier** : « Modifier » dans la liste, ou un clic sur le sticker dans l'aperçu. Les flèches changent l'ordre de la colonne.
+
+| Sticker | Ce que tu remplis |
+|---|---|
+| Lien | l'adresse (https://…) et le texte du bouton (le nom du site si tu le laisses vide) |
+| Mention, mention de groupe | le compte Instagram, ou 2 à 20 comptes pour un groupe |
+| Hashtag, lieu | le mot (sans #), le nom du lieu |
+| Sondage, quiz | la question et 2 à 4 réponses ; pour le quiz, la bonne réponse |
+| Question | la question posée aux abonnés |
+| Compte à rebours | le titre et la date de fin |
+| Curseur emoji | la question et l'emoji |
+| Musique | le titre et l'artiste : Storrito prend la première chanson qu'Instagram trouve |
+
+Le lien, la mention, le hashtag, le lieu et la musique ont aussi un **style** (blanc, gris, couleurs…). Le style **invisible** cache le sticker : il reste cliquable sur une zone dont tu choisis la taille, pratique pour rendre cliquable un bouton déjà dessiné sur ton visuel.
+
+**Programmer** : dans la fiche d'une story **validée**, le bloc **Programmation Storrito** propose l'heure, la case Facebook et le bouton **Programmer**. Chaque écran part à une minute d'écart pour garder l'ordre ; Storrito prépare chaque écran, ce qui peut prendre jusqu'à une minute par écran. Le bloc affiche ensuite « ✓ Programmée le… », avec :
+
+- **Vérifier** : l'état de chaque écran (programmé, publié, en échec) et un lien vers l'aperçu préparé par Storrito. Fais-le la première fois, pour voir le rendu des stickers.
+- **Reprogrammer** : à faire si tu changes la date, les écrans ou les stickers après l'envoi (la fiche le signale, et le repère passe en orange). L'ancienne version est retirée de Storrito avant l'envoi de la nouvelle.
+- **Annuler la programmation** : la story est retirée de Storrito.
+
+Dans le calendrier, **Programmer les validés** envoie les posts à Metricool et les stories de l'espace à Storrito, avec leurs stickers. Supprimer une story programmée la retire aussi de Storrito.
+
+À savoir :
+
+- **Instagram ne propose pas tous les stickers à tous les comptes**, le quiz surtout. Un sticker refusé au compte est grisé dans la liste, et la fiche le dit si la story en contient un.
+- **Une vidéo** dure au plus 60 secondes par écran.
+- **Le compte à rebours** doit se terminer après la publication de l'écran.
+- Storrito publie au plus 100 stories par compte et par 24 heures.
+- Si Storrito signale un souci (deux stickers qui se chevauchent, par exemple), le message s'affiche après l'envoi : vérifie l'aperçu.
+- Storrito va chercher les visuels sur ton site : garde les fichiers jusqu'à la publication.
+- **Un compte manque dans la liste ?** Connecte-le d'abord dans Storrito, puis clique sur « Actualiser la liste » dans les réglages de l'espace.
+
 ### Les commentaires
 
 - Chaque post a sa discussion. Le client écrit ce qu'il veut changer ou pose une question, tu réponds au même endroit.
@@ -250,6 +307,8 @@ Ce que voit le client : la liste des bilans publiés, chacun à feuilleter et à
 | Feuilleter le bilan du mois, le télécharger en PDF | ✓ (tous les mois) | ✓ (les bilans publiés) |
 | Écrire la légende d'un post | ✓ | — (il la lit et la valide avec le visuel) |
 | Programmer dans Metricool, voir ce qui est programmé | ✓ | — (ni bouton, ni repère) |
+| Poser les stickers d'une story | ✓ | — (il les voit sur sa story et la valide avec) |
+| Programmer une story sur Storrito, voir ce qui est programmé | ✓ | — (ni bouton, ni repère) |
 | Voir l'espace d'un autre client | ✓ (menu en haut de l'espace) | — |
 | Accès à l'administration WordPress | ✓ | — (renvoyé vers son espace) |
 

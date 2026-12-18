@@ -216,6 +216,7 @@ class FC_Front {
 				'url'  => home_url( '/' ),
 			) : null,
 			'mc'       => FC_Metricool::boot( $feed_id ), // agence uniquement (null pour un client)
+			'st'       => FC_Storrito::boot( $feed_id ), // agence uniquement, Storrito connecté
 			'state'    => FC_DB::state( $c['feed'] ),
 		);
 
